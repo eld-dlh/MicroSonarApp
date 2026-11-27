@@ -12,9 +12,11 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jtransforms.fft.FloatFFT_1D
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -23,6 +25,17 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.*
+
+// ---------------------------------------------------------------------------
+// Exceptions
+// ---------------------------------------------------------------------------
+
+/** Thrown when a scan produces no usable signal before any DSP is attempted. */
+class ScanFailureException(message: String) : Exception(message)
+
+// ---------------------------------------------------------------------------
+// RT60 result — sealed hierarchy (unchanged contract)
+// ---------------------------------------------------------------------------
 
 sealed class RT60Result {
     abstract val peakIndex: Int
@@ -33,6 +46,8 @@ sealed class RT60Result {
 
     data class Reliable(
         val rt60: Float,
+        /** True when idx25 was within RT60_TAIL_CLIP_MARGIN_MS of the recording end. */
+        val rt60Clipped: Boolean,
         override val peakIndex: Int,
         override val tailMs: Float,
         override val has5dB: Boolean,
@@ -65,13 +80,28 @@ sealed class RT60Result {
     ) : RT60Result()
 }
 
+// ---------------------------------------------------------------------------
+// Matched-filter output
+// ---------------------------------------------------------------------------
+
 class MatchedFilterResult(
     val normalized: FloatArray,
     val raw: FloatArray,
     val maxAbsVal: Float,
     val maxAbsIdx: Int,
-    val validFullWindowLength: Int
+    val validFullWindowLength: Int,
+    /**
+     * True when the correlation peak falls within the first
+     * [SonarEngine.PEAK_AT_START_GUARD_MS] ms of the recording.
+     * This strongly suggests no room reflection was captured — the peak is
+     * either electronic bleed-through or the first chirp onset, not an echo.
+     */
+    val peakIsAtStart: Boolean
 )
+
+// ---------------------------------------------------------------------------
+// RoomMetrics — full output bundle
+// ---------------------------------------------------------------------------
 
 data class RoomMetrics(
     val width: Float,
@@ -84,292 +114,488 @@ data class RoomMetrics(
     val rt60: Float,
     val rt60StatusText: String,
     val roomType: String,
-    val impulseResponse: FloatArray, // Added for visualization
-    val melSpectrogram: FloatArray,   // ML spectrogram visualization
-    val rawSpectrogram: FloatArray,   // Raw mic spectrogram
+    val impulseResponse: FloatArray,  // Normalised IR starting from IR peak, for visualisation
+    val melSpectrogram: FloatArray,   // ML spectrogram input (128×128)
+    val rawSpectrogram: FloatArray,   // Raw mic STFT heatmap (128×128)
     val rawSpecFrames: Int,
     val rawSpecBins: Int,
-    val rt60Result: RT60Result
+    val rt60Result: RT60Result,
+    /**
+     * True only when all three ONNX-estimated dimensions are within the
+     * physical plausibility range [MIN_DIM_M, MAX_DIM_M].
+     * When false, dimension and volume displays should be marked unreliable.
+     */
+    val dimsPlausible: Boolean,
+    /**
+     * Non-fatal quality warnings accumulated during the scan.
+     * Empty list = no warnings. Displayed in the UI and written to the summary log.
+     */
+    val warnings: List<String>
 )
+
+// ---------------------------------------------------------------------------
+// SonarEngine
+// ---------------------------------------------------------------------------
 
 class SonarEngine(private val context: Context) {
 
-    private val sampleRate = 48000
-    private val chirpDuration = 0.1f // 100 ms
-    private val fStart = 18000f
-    private val fEnd = 22000f
+    companion object {
+        private const val TAG = "SonarEngine"
 
-    private val nFft = 2048
+        // Audio constants
+        private const val SAMPLE_RATE = 48000
+        private const val CHIRP_DURATION_S = 0.1f    // 100 ms
+        private const val F_START = 18000f
+        private const val F_END   = 22000f
+
+        // Mel spectrogram constants
+        private const val N_FFT    = 2048
+        private const val N_MELS   = 128
+        private const val F_MIN    = 17000f
+        private const val F_MAX    = 23000f
+
+        // Quality gates
+        /** Minimum peak microphone amplitude to consider a recording usable. */
+        private const val MIN_MIC_THRESHOLD = 0.002f
+        /** Clipping warning threshold (percentage of samples at or above 0.999). */
+        private const val CLIP_WARNING_PERCENT = 1.0f
+        /**
+         * If the matched-filter peak falls within this many milliseconds of the
+         * start of the recording, flag it as "peak at start" (no echo detected).
+         */
+        const val PEAK_AT_START_GUARD_MS = 2.0f   // 2 ms = 96 samples at 48 kHz
+        /**
+         * If the −25 dB crossing falls within this many milliseconds of the end
+         * of the valid tail, the RT60 may be truncated by the recording window.
+         */
+        private const val RT60_TAIL_CLIP_MARGIN_MS = 20.0f
+
+        // Dimension plausibility bounds (metres)
+        private const val MIN_DIM_M = 0.5f
+        private const val MAX_DIM_M = 50.0f
+
+        // Material labels (must match ONNX output index order)
+        val MATERIALS = arrayOf("Concrete", "Drywall", "Wood", "Carpet", "Glass")
+    }
+
+    // Provided for the unused `hopLength` field that was present in the
+    // original constants block — preserved so nothing outside breaks.
+    @Suppress("unused")
     private val hopLength = 512
-    private val nMels = 128
-    private val fMin = 17000f
-    private val fMax = 23000f
 
     private val ortEnv = OrtEnvironment.getEnvironment()
     private val ortSession: OrtSession
-    private val materials = arrayOf("Concrete", "Drywall", "Wood", "Carpet", "Glass")
 
     init {
         val modelBytes = context.assets.open("sonar_model.onnx").readBytes()
         ortSession = ortEnv.createSession(modelBytes)
+        Log.i(TAG, "ONNX session initialised (model ${modelBytes.size} bytes)")
     }
 
-    private fun generateLogChirp(): FloatArray {
-        val nSamples = (chirpDuration * sampleRate).toInt()
+    // -----------------------------------------------------------------------
+    // Chirp generation
+    // -----------------------------------------------------------------------
+
+    internal fun generateLogChirp(): FloatArray {
+        val nSamples = (CHIRP_DURATION_S * SAMPLE_RATE).toInt()
         val chirp = FloatArray(nSamples)
-        val logRatio = ln(fEnd / fStart)
+        val logRatio = ln(F_END / F_START)
         for (i in 0 until nSamples) {
-            val t = i.toFloat() / sampleRate
-            val phase = 2.0 * Math.PI * fStart * chirpDuration / logRatio * (exp(t / chirpDuration * logRatio) - 1.0)
+            val t = i.toFloat() / SAMPLE_RATE
+            val phase = 2.0 * Math.PI * F_START * CHIRP_DURATION_S / logRatio *
+                        (exp(t / CHIRP_DURATION_S * logRatio) - 1.0)
             val window = 0.5 * (1.0 - cos(2.0 * Math.PI * i / nSamples))
             chirp[i] = (0.85 * sin(phase) * window).toFloat()
         }
         return chirp
     }
 
-    suspend fun runSweep(isDiagnostic: Boolean = false): RoomMetrics = withContext(Dispatchers.Default) {
+    // -----------------------------------------------------------------------
+    // Main sweep entry point
+    // -----------------------------------------------------------------------
+
+    suspend fun runSweep(isDiagnostic: Boolean = false): RoomMetrics =
+        withContext(Dispatchers.Default) {
+
+        val scanTs = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val durationSec = if (isDiagnostic) 1.5f else 0.6f
         val chirp = generateLogChirp()
-        val totalRecordSamples = (durationSec * sampleRate).toInt()
+        val totalRecordSamples = (durationSec * SAMPLE_RATE).toInt()
         val recordedBuffer = FloatArray(totalRecordSamples)
+        val warnings = mutableListOf<String>()
 
+        Log.i(TAG, "[$scanTs] runSweep isDiagnostic=$isDiagnostic duration=${durationSec}s")
+
+        // --- Build AudioTrack (write chirp while recorder initialises) ------
         val track = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder()
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .build())
-            .setAudioFormat(AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                .setSampleRate(sampleRate)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .build())
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
             .setBufferSizeInBytes(chirp.size * 4)
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
 
         track.write(chirp, 0, chirp.size, AudioTrack.WRITE_BLOCKING)
 
-        val minBuf = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        // --- Build AudioRecord ----------------------------------------------
+        val minBuf = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
         if (minBuf <= 0) {
-            throw IllegalStateException("AudioRecord configuration not supported on this device")
+            track.release()
+            throw IllegalStateException(
+                "AudioRecord configuration not supported on this device (minBuf=$minBuf)"
+            )
         }
 
+        // Buffer must hold at least the full recording; use at least 2× minBuf
+        val recBufBytes = max(minBuf * 2, totalRecordSamples * 2 /* shorts */)
         val recorder = AudioRecord(
             MediaRecorder.AudioSource.MIC,
-            sampleRate,
+            SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
-            max(minBuf, totalRecordSamples * 2)
+            recBufBytes
         )
 
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            throw IllegalStateException("Microphone hardware failed to initialize")
+            track.release()
+            throw IllegalStateException("Microphone hardware failed to initialise")
         }
 
+        // --- Inspect and DISABLE audio effects that corrupt echo data -------
         val sessionId = recorder.audioSessionId
-        val aecAvailable = AcousticEchoCanceler.isAvailable()
-        val agcAvailable = AutomaticGainControl.isAvailable()
-        val nsAvailable = NoiseSuppressor.isAvailable()
-        var aecEnabled = false
-        var agcEnabled = false
-        var nsEnabled = false
-        try { if (aecAvailable) AcousticEchoCanceler.create(sessionId)?.let { aecEnabled = it.enabled; it.release() } } catch (e: Exception) {}
-        try { if (agcAvailable) AutomaticGainControl.create(sessionId)?.let { agcEnabled = it.enabled; it.release() } } catch (e: Exception) {}
-        try { if (nsAvailable) NoiseSuppressor.create(sessionId)?.let { nsEnabled = it.enabled; it.release() } } catch (e: Exception) {}
+        val effectsLog = disableHarmfulAudioEffects(sessionId)
+        Log.i(TAG, "[$scanTs] Audio effects: $effectsLog")
 
+        // --- Priority-1 fix: start recorder FIRST, drain one pre-roll chunk,
+        //     THEN fire the speaker so the recorder is live before the chirp
+        //     reaches the microphone. ----------------------------------------
         val shortBuffer = ShortArray(totalRecordSamples)
-
         recorder.startRecording()
-        track.play()
 
+        // Drain one hardware buffer to confirm the recorder is active and to
+        // discard OS latency artefacts in the first buffer-fill period.
+        val preRollBuf = ShortArray(minBuf / 2)
+        drainPreRoll(recorder, preRollBuf)
+
+        // NOW start playback — recorder is live and primed.
+        track.play()
+        Log.d(TAG, "[$scanTs] track.play() fired after recorder pre-roll")
+
+        // --- Blocking read loop --------------------------------------------
         var readTotal = 0
+        var firstReadAttempts = 0
         while (readTotal < totalRecordSamples) {
-            val read = recorder.read(shortBuffer, readTotal, totalRecordSamples - readTotal, AudioRecord.READ_BLOCKING)
-            if (read > 0) {
-                readTotal += read
-            } else {
-                throw IllegalStateException("AudioRecord read failed with code: $read")
+            val read = recorder.read(
+                shortBuffer, readTotal, totalRecordSamples - readTotal,
+                AudioRecord.READ_BLOCKING
+            )
+            when {
+                read > 0 -> readTotal += read
+                read == AudioRecord.ERROR_INVALID_OPERATION && readTotal == 0 && firstReadAttempts < 3 -> {
+                    // Some devices spuriously return this on the very first read
+                    // during hardware warm-up. Retry up to 3 times.
+                    firstReadAttempts++
+                    Log.w(TAG, "[$scanTs] First read returned ERROR_INVALID_OPERATION, retry $firstReadAttempts/3")
+                    Thread.sleep(5)
+                }
+                read == AudioRecord.ERROR_DEAD_OBJECT -> {
+                    recorder.release(); track.release()
+                    throw IllegalStateException("AudioRecord dead object — hardware disconnected")
+                }
+                else -> {
+                    recorder.release(); track.release()
+                    throw IllegalStateException("AudioRecord.read failed with code $read")
+                }
             }
         }
 
+        // --- Convert to float, compute signal metrics ----------------------
         var sumSquares = 0.0
-        var clipCount = 0
-        var maxAmp = 0f
+        var clipCount  = 0
+        var maxAmp     = 0f
         for (i in 0 until totalRecordSamples) {
             val sample = shortBuffer[i] / 32768.0f
             recordedBuffer[i] = sample
-            
             val absVal = abs(sample)
             if (absVal > maxAmp) maxAmp = absVal
             if (absVal >= 0.999f) clipCount++
-            sumSquares += sample * sample
+            sumSquares += sample.toDouble() * sample.toDouble()
         }
         val rms = sqrt(sumSquares / totalRecordSamples).toFloat()
         val clipPercentage = (clipCount.toFloat() / totalRecordSamples) * 100f
 
+        Log.i(TAG, "[$scanTs] Mic peak=${"%.4f".format(maxAmp)} rms=${"%.4f".format(rms)} clip=${"%.2f".format(clipPercentage)}%")
+
+        // Release hardware immediately — all further work is in-memory DSP.
         try { recorder.stop() } catch (_: Exception) {}
         recorder.release()
         track.release()
+        Log.d(TAG, "[$scanTs] Audio hardware released")
 
-        if (!isDiagnostic) {
-            // Save raw recording to cache directory so we can inspect it later
-            saveWav("raw_recording.wav", recordedBuffer, sampleRate)
+        // --- Priority-4: early exit on silent recording --------------------
+        if (maxAmp < MIN_MIC_THRESHOLD) {
+            throw ScanFailureException(
+                "Microphone signal is silent (peak=${"%.4f".format(maxAmp)} < threshold $MIN_MIC_THRESHOLD). " +
+                "Check microphone permission, volume, and that the device speaker is not blocked."
+            )
         }
 
-        // 1. Matched filter cross-correlation
-        val filterResult = matchedFilter(recordedBuffer, chirp)
-        val rir = filterResult.normalized
+        if (clipPercentage > CLIP_WARNING_PERCENT) {
+            val msg = "Signal clipping detected: ${"%.1f".format(clipPercentage)}% of samples are at full scale. " +
+                      "Move the device further from reflective surfaces or lower media volume."
+            warnings.add(msg)
+            Log.w(TAG, "[$scanTs] $msg")
+        }
 
-        // Calculate Physics-based Reverberation Time (RT60) strictly on valid correlation range
-        val rt60Result = computeRT60(rir, filterResult.validFullWindowLength)
+        // --- Save raw recording (non-diagnostic mode) ----------------------
+        if (!isDiagnostic) {
+            saveWav("raw_recording.wav", recordedBuffer, SAMPLE_RATE)
+        }
+
+        // --- Priority-6: Matched filter ------------------------------------
+        val filterResult = matchedFilter(recordedBuffer, chirp)
+
+        if (filterResult.maxAbsVal < 1e-6f) {
+            throw ScanFailureException(
+                "Matched filter produced no detectable peak. " +
+                "The microphone may not have captured the chirp reflection."
+            )
+        }
+
+        if (filterResult.peakIsAtStart) {
+            val msg = "Correlation peak is within ${PEAK_AT_START_GUARD_MS.toInt()} ms of recording start — " +
+                      "this may be electronic bleed-through rather than a room reflection."
+            warnings.add(msg)
+            Log.w(TAG, "[$scanTs] $msg")
+        }
+
+        // --- Priority-7: Trim IR to actual reflection content --------------
+        // Slice the normalised IR from the detected direct-path peak onwards.
+        // This aligns Mel spectrogram frames to the room IR rather than to
+        // silence/pre-chirp content.
+        val peakIdx = filterResult.maxAbsIdx
+        val validEnd = filterResult.validFullWindowLength
+        val trimmedIr = filterResult.normalized.copyOfRange(peakIdx, validEnd)
+        Log.d(TAG, "[$scanTs] IR trimmed: peakIdx=$peakIdx validEnd=$validEnd trimLen=${trimmedIr.size}")
+
+        // --- Priority-8: RT60 on the full valid correlation range ----------
+        // computeRT60 re-finds its own peak so it is unaffected by trimming.
+        val rt60Result = computeRT60(filterResult.normalized, filterResult.validFullWindowLength)
+
         val rt60Float = when (rt60Result) {
             is RT60Result.Reliable -> rt60Result.rt60
             else -> 0.0f
         }
 
-        val rt60StatusText = when (rt60Result) {
-            is RT60Result.Reliable -> String.format(Locale.US, "%.2f s", rt60Result.rt60)
-            is RT60Result.InsufficientDecayRange -> String.format(Locale.US, "Unreliable (Max Decay: -%.1f dB)", rt60Result.maxDecayDb)
-            is RT60Result.RecordingTooShort -> String.format(Locale.US, "Unreliable (Tail < 100ms: %.0fms)", rt60Result.tailMs)
-            is RT60Result.InvalidSignal -> "Unreliable (Invalid / Silent Signal)"
+        val rt60StatusText = buildRT60StatusText(rt60Result)
+        val roomType = buildRoomType(rt60Result)
+
+        if (rt60Result is RT60Result.Reliable && rt60Result.rt60Clipped) {
+            val msg = "RT60 tail may be truncated by the recording window. " +
+                      "The reverberation time could be longer than measured."
+            warnings.add(msg)
+            Log.w(TAG, "[$scanTs] $msg")
         }
 
-        val roomType = when (rt60Result) {
-            is RT60Result.Reliable -> when {
-                rt60Result.rt60 < 0.35f -> "Small Damped Room (Office / Closet)"
-                rt60Result.rt60 in 0.35f..0.75f -> "Medium Standard Room (Bedroom)"
-                rt60Result.rt60 in 0.75f..1.2f -> "Large Echoey Space (Hallway / Tile)"
-                else -> "Vast Acoustic Environment (Hall / Cave)"
-            }
-            else -> "Uncertain Environment (Scan Rejected)"
-        }
-
+        // --- Diagnostic file dump ------------------------------------------
         if (isDiagnostic) {
-            val corrMaxVal = filterResult.maxAbsVal
-            val corrMaxIdx = filterResult.maxAbsIdx
-            val corrPeakTimeMs = (corrMaxIdx.toFloat() / sampleRate) * 1000f
-            val postPeakSamples = filterResult.validFullWindowLength - corrMaxIdx
-            val postPeakTimeMs = (max(0, postPeakSamples).toFloat() / sampleRate) * 1000f
-
-            val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            saveWav("diag_${ts}_mic.wav", recordedBuffer, sampleRate)
-            saveWav("diag_${ts}_chirp.wav", chirp, sampleRate)
-            
-            File(context.cacheDir, "diag_${ts}_correlation.csv").printWriter().use { out ->
-                out.println("time_sec,amplitude")
-                for (i in rir.indices) {
-                    out.println("${(i.toFloat()/sampleRate)},${rir[i]}")
-                }
-            }
-            
-            val json = JSONObject()
-            json.put("scan_id", ts)
-            json.put("sample_rate", sampleRate)
-            json.put("recording_duration_sec", durationSec)
-            json.put("chirp_duration_sec", chirpDuration)
-            
-            val micObj = JSONObject()
-            micObj.put("peak_amplitude", maxAmp)
-            micObj.put("rms_amplitude", rms)
-            micObj.put("clipping_percentage", clipPercentage)
-            json.put("mic_metrics", micObj)
-            
-            val corrObj = JSONObject()
-            corrObj.put("peak_index", corrMaxIdx)
-            corrObj.put("peak_time_ms", corrPeakTimeMs)
-            corrObj.put("peak_amplitude", corrMaxVal)
-            corrObj.put("available_tail_samples", postPeakSamples)
-            corrObj.put("available_tail_ms", postPeakTimeMs)
-            json.put("correlation_metrics", corrObj)
-            
-            val fxObj = JSONObject()
-            fxObj.put("aec_available", aecAvailable)
-            fxObj.put("aec_enabled", aecEnabled)
-            fxObj.put("agc_available", agcAvailable)
-            fxObj.put("agc_enabled", agcEnabled)
-            fxObj.put("ns_available", nsAvailable)
-            fxObj.put("ns_enabled", nsEnabled)
-            json.put("audio_effects", fxObj)
-
-            val rt60DiagObj = JSONObject()
-            rt60DiagObj.put("is_reliable", rt60Result is RT60Result.Reliable)
-            rt60DiagObj.put("peak_index", rt60Result.peakIndex)
-            rt60DiagObj.put("tail_duration_ms", rt60Result.tailMs)
-            rt60DiagObj.put("has_minus_5db_crossing", rt60Result.has5dB)
-            rt60DiagObj.put("has_minus_25db_crossing", rt60Result.has25dB)
-            rt60DiagObj.put("available_decay_range_db", rt60Result.maxDecayDb)
-            rt60DiagObj.put("status_description", rt60StatusText)
-            json.put("rt60_diagnostics", rt60DiagObj)
-            
-            File(context.cacheDir, "diag_${ts}_meta.json").writeText(json.toString(2))
+            writeDiagnosticFiles(
+                scanTs, recordedBuffer, chirp, filterResult.normalized,
+                maxAmp, rms, clipPercentage, filterResult, rt60Result,
+                rt60StatusText, effectsLog, durationSec
+            )
         }
 
-        // Generate Pipeline A: Raw Microphone STFT (Visualization Only)
+        // --- Raw mic STFT spectrogram (visualisation only) -----------------
         val rawSpecFrames = 128
-        val rawSpecBins = 128
+        val rawSpecBins   = 128
         val rawSpectrogram = computeRawSpectrogram(recordedBuffer, rawSpecFrames, rawSpecBins)
 
-        // 2. Compute proper Mel-Spectrogram (128x128) matching Python training
-        val melSpec = computeMelSpectrogram(rir)
+        // --- Mel spectrogram on TRIMMED IR for ONNX input ------------------
+        val melSpec = computeMelSpectrogram(trimmedIr)
 
-        // 3. Run ONNX Inference
-        val tensor = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(melSpec), longArrayOf(1, 1, 128, 128))
-        val output = ortSession.run(mapOf("mel_spectrogram" to tensor))
+        // --- ONNX inference ------------------------------------------------
+        val tensor = OnnxTensor.createTensor(
+            ortEnv, FloatBuffer.wrap(melSpec), longArrayOf(1, 1, 128, 128)
+        )
+        val output  = ortSession.run(mapOf("mel_spectrogram" to tensor))
+        val dims    = (output[0].value as Array<FloatArray>)[0]
+        val logits  = (output[1].value as Array<FloatArray>)[0]
 
-        val dims = (output[0].value as Array<FloatArray>)[0]
-        val logits = (output[1].value as Array<FloatArray>)[0]
-
-        // Softmax & argmax
+        // Argmax + softmax
         var maxLogit = logits[0]
-        var bestIdx = 0
+        var bestIdx  = 0
         for (i in 1 until logits.size) {
-            if (logits[i] > maxLogit) {
-                maxLogit = logits[i]
-                bestIdx = i
-            }
+            if (logits[i] > maxLogit) { maxLogit = logits[i]; bestIdx = i }
         }
-
         var sumExp = 0.0
         for (v in logits) sumExp += exp(v.toDouble())
         val confidence = (exp(maxLogit.toDouble()) / sumExp).toFloat()
 
-        val maxMicLevel = recordedBuffer.maxOf { abs(it) }
+        // --- Priority-5: dimension plausibility check ----------------------
+        val dimsPlausible = dims.size >= 3 &&
+            dims[0] in MIN_DIM_M..MAX_DIM_M &&
+            dims[1] in MIN_DIM_M..MAX_DIM_M &&
+            dims[2] in MIN_DIM_M..MAX_DIM_M
+
+        if (!dimsPlausible) {
+            val msg = "ONNX dimension output is implausible " +
+                      "(${dims.getOrElse(0){Float.NaN}}, ${dims.getOrElse(1){Float.NaN}}, " +
+                      "${dims.getOrElse(2){Float.NaN}} m). ML estimate should not be trusted."
+            warnings.add(msg)
+            Log.w(TAG, "[$scanTs] $msg")
+        }
+
+        val maxMicLevel = maxAmp   // already computed above
+
+        Log.i(TAG, "[$scanTs] Scan complete: RT60=$rt60Float dimsPlausible=$dimsPlausible " +
+                   "material=${MATERIALS[bestIdx]} conf=${"%.2f".format(confidence)} warnings=${warnings.size}")
+
+        // --- Write lightweight summary log (every scan) --------------------
+        writeScanSummary(
+            scanTs, isDiagnostic, durationSec, maxAmp, rms, clipPercentage,
+            filterResult, rt60Result, rt60StatusText, dimsPlausible, warnings
+        )
 
         RoomMetrics(
-            width = dims[0],
+            width  = dims[0],
             length = dims[1],
             height = dims[2],
             volume = dims[0] * dims[1] * dims[2],
-            material = materials[bestIdx],
+            material   = MATERIALS[bestIdx],
             confidence = confidence,
-            maxMicLevel = maxMicLevel,
-            rt60 = rt60Float,
+            maxMicLevel    = maxMicLevel,
+            rt60           = rt60Float,
             rt60StatusText = rt60StatusText,
-            roomType = roomType,
-            impulseResponse = rir, // Export the IR for graphing
-            melSpectrogram = melSpec,
-            rawSpectrogram = rawSpectrogram,
-            rawSpecFrames = rawSpecFrames,
-            rawSpecBins = rawSpecBins,
-            rt60Result = rt60Result
+            roomType       = roomType,
+            impulseResponse = trimmedIr,   // trimmed IR for visualisation
+            melSpectrogram  = melSpec,
+            rawSpectrogram  = rawSpectrogram,
+            rawSpecFrames   = rawSpecFrames,
+            rawSpecBins     = rawSpecBins,
+            rt60Result      = rt60Result,
+            dimsPlausible   = dimsPlausible,
+            warnings        = warnings.toList()
         )
     }
 
-    private fun matchedFilter(echo: FloatArray, ref: FloatArray): MatchedFilterResult {
-        val outRaw = FloatArray(echo.size)
+    // -----------------------------------------------------------------------
+    // Priority-3: Disable audio effects that corrupt the echo recording
+    // -----------------------------------------------------------------------
+
+    private data class EffectsLog(
+        val aecAvailable: Boolean, val aecWasEnabled: Boolean, val aecDisabledByApp: Boolean,
+        val agcAvailable: Boolean, val agcWasEnabled: Boolean, val agcDisabledByApp: Boolean,
+        val nsAvailable:  Boolean, val nsWasEnabled:  Boolean, val nsDisabledByApp:  Boolean
+    )
+
+    private fun disableHarmfulAudioEffects(sessionId: Int): EffectsLog {
+        // AEC (Acoustic Echo Canceller) — subtracts the speaker from the mic,
+        // which is exactly the signal we need.  Must be disabled.
+        val aecAvail  = AcousticEchoCanceler.isAvailable()
+        var aecWasOn  = false
+        var aecDisabled = false
+        if (aecAvail) {
+            try {
+                val aec = AcousticEchoCanceler.create(sessionId)
+                if (aec != null) {
+                    aecWasOn = aec.enabled
+                    if (aecWasOn) { aec.enabled = false; aecDisabled = true }
+                    aec.release()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not inspect/disable AEC: ${e.message}")
+            }
+        }
+
+        // AGC (Automatic Gain Control) — dynamically adjusts mic gain,
+        // corrupting the amplitude envelope needed for RT60.  Must be disabled.
+        val agcAvail  = AutomaticGainControl.isAvailable()
+        var agcWasOn  = false
+        var agcDisabled = false
+        if (agcAvail) {
+            try {
+                val agc = AutomaticGainControl.create(sessionId)
+                if (agc != null) {
+                    agcWasOn = agc.enabled
+                    if (agcWasOn) { agc.enabled = false; agcDisabled = true }
+                    agc.release()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not inspect/disable AGC: ${e.message}")
+            }
+        }
+
+        // NS (Noise Suppressor) — attenuates low-energy tails, destroying the
+        // decay curve.  Must be disabled.
+        val nsAvail   = NoiseSuppressor.isAvailable()
+        var nsWasOn   = false
+        var nsDisabled = false
+        if (nsAvail) {
+            try {
+                val ns = NoiseSuppressor.create(sessionId)
+                if (ns != null) {
+                    nsWasOn = ns.enabled
+                    if (nsWasOn) { ns.enabled = false; nsDisabled = true }
+                    ns.release()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not inspect/disable NS: ${e.message}")
+            }
+        }
+
+        return EffectsLog(
+            aecAvailable = aecAvail, aecWasEnabled = aecWasOn, aecDisabledByApp = aecDisabled,
+            agcAvailable = agcAvail, agcWasEnabled = agcWasOn, agcDisabledByApp = agcDisabled,
+            nsAvailable  = nsAvail,  nsWasEnabled  = nsWasOn,  nsDisabledByApp  = nsDisabled
+        )
+    }
+
+    // -----------------------------------------------------------------------
+    // Priority-1: Pre-roll drain — confirm recorder is live before playback
+    // -----------------------------------------------------------------------
+
+    private fun drainPreRoll(recorder: AudioRecord, buf: ShortArray) {
+        // Read one chunk non-blockingly; ignore errors — this is a best-effort
+        // hardware warm-up drain, not a data collection step.
+        try {
+            recorder.read(buf, 0, buf.size)
+        } catch (e: Exception) {
+            Log.d(TAG, "Pre-roll drain exception (non-fatal): ${e.message}")
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Priority-6: Matched filter
+    // -----------------------------------------------------------------------
+
+    internal fun matchedFilter(echo: FloatArray, ref: FloatArray): MatchedFilterResult {
+        val outRaw  = FloatArray(echo.size)
         val outNorm = FloatArray(echo.size)
 
         if (echo.isEmpty() || ref.isEmpty() || echo.size < ref.size) {
-            return MatchedFilterResult(outNorm, outRaw, 0f, 0, 0)
+            return MatchedFilterResult(outNorm, outRaw, 0f, 0, 0, peakIsAtStart = false)
         }
 
-        val step = 1
         val maxRefLen = ref.size
         val validFullWindowLen = echo.size - ref.size + 1
-        var maxVal = 1e-9f
+        // Seed at 0f — a genuine peak detection must exceed this.
+        var maxVal = 0f
         var maxIdx = 0
 
-        for (i in 0 until validFullWindowLen step step) {
+        for (i in 0 until validFullWindowLen) {
             var sum = 0f
             for (j in 0 until maxRefLen) {
                 sum += echo[i + j] * ref[j]
@@ -382,204 +608,56 @@ class SonarEngine(private val context: Context) {
             }
         }
 
+        // If the entire correlation is below the noise floor, return zeroed result.
+        if (maxVal < 1e-6f) {
+            return MatchedFilterResult(outNorm, outRaw, 0f, 0, validFullWindowLen, peakIsAtStart = false)
+        }
+
         for (i in 0 until validFullWindowLen) {
             outNorm[i] = outRaw[i] / maxVal
         }
-
-        // Explicitly zero-fill remaining positions beyond the valid full-window range
+        // Explicitly zero beyond the valid window
         for (i in validFullWindowLen until echo.size) {
             outNorm[i] = 0f
-            outRaw[i] = 0f
+            outRaw[i]  = 0f
         }
 
-        return MatchedFilterResult(outNorm, outRaw, maxVal, maxIdx, validFullWindowLen)
+        // Detect if the peak is suspiciously early (direct bleed-through vs. echo)
+        val peakAtStartGuardSamples = (PEAK_AT_START_GUARD_MS / 1000f * SAMPLE_RATE).toInt()
+        val peakIsAtStart = maxIdx < peakAtStartGuardSamples
+
+        return MatchedFilterResult(outNorm, outRaw, maxVal, maxIdx, validFullWindowLen, peakIsAtStart)
     }
 
-    private fun computeRawSpectrogram(signal: FloatArray, nFrames: Int, nBins: Int): FloatArray {
-        val rawFftSize = 1024
-        val maxStart = signal.size - rawFftSize
-        val spec2D = Array(nBins) { FloatArray(nFrames) }
-        val window = FloatArray(rawFftSize) { 0.5f * (1.0f - cos(2.0f * Math.PI.toFloat() * it / rawFftSize)) }
-        val windowSum = window.sum() // Sum of Hann window coefficients for magnitude scaling
-        val fft1D = FloatFFT_1D(rawFftSize.toLong())
+    // -----------------------------------------------------------------------
+    // Priority-8: RT60 — Schroeder backward-integral T20 method
+    // -----------------------------------------------------------------------
 
-        for (f in 0 until nFrames) {
-            val start = if (nFrames <= 1) 0 else ((f.toDouble() / (nFrames - 1)) * maxStart).toInt()
-            val fftBuffer = FloatArray(rawFftSize * 2) 
-            
-            for (n in 0 until rawFftSize) {
-                fftBuffer[2 * n] = signal[start + n] * window[n] 
-                fftBuffer[2 * n + 1] = 0f                        
-            }
-            
-            fft1D.complexForward(fftBuffer)
-            
-            // Linear STFT for the first `nBins` frequencies
-            // Bin 0 = DC. fs = 48000, N = 1024. bin width = 46.875 Hz.
-            // Using nBins=128, stepping k by 4 maps k=127 to bin 508 = 23,812 Hz (Nyquist is 512).
-            // The 18-22kHz chirp falls precisely between k=96 and k=117.
-            for (k in 0 until nBins) {
-                val binIndex = k * 4
-                val re = fftBuffer[2 * binIndex]
-                val im = fftBuffer[2 * binIndex + 1]
-                
-                // Absolute power normalized by window size
-                val power = (re * re + im * im) / (windowSum * windowSum)
-                
-                // Convert power to Decibels (dB). 
-                // Reference level is 1.0 (Full Scale). So 0 dBFS is the maximum theoretical amplitude.
-                val db = 10f * log10(power + 1e-12f)
-                
-                // Clamp between -80 dB and 0 dB for clear heatmap dynamic range
-                spec2D[k][f] = db.coerceIn(-80f, 0f)
-            }
-        }
-        
-        val outTensor = FloatArray(nBins * nFrames)
-        var p = 0
-        for (k in 0 until nBins) {
-            for (f in 0 until nFrames) {
-                outTensor[p++] = spec2D[k][f]
-            }
-        }
-        return outTensor
-    }
-
-    private fun computeMelSpectrogram(signal: FloatArray): FloatArray {
-        val nFrames = 128
-        val hop = max(1, (signal.size - nFft) / nFrames)
-        val spec2D = Array(nMels) { FloatArray(nFrames) }
-
-        // Window
-        val window = FloatArray(nFft) { 0.5f * (1.0f - cos(2.0f * Math.PI.toFloat() * it / nFft)) }
-
-        // Simple Mel filter centers
-        val melMin = 2595.0f * log10(1.0f + fMin / 700.0f)
-        val melMax = 2595.0f * log10(1.0f + fMax / 700.0f)
-        val melBins = FloatArray(nMels + 2) {
-            val m = melMin + (melMax - melMin) * it / (nMels + 1)
-            700.0f * (10.0f.pow(m / 2595.0f) - 1.0f)
-        }
-        val binIdx = IntArray(nMels + 2) {
-            ((nFft + 1) * melBins[it] / sampleRate).toInt().coerceIn(0, nFft / 2)
-        }
-
-        var sMin = Float.MAX_VALUE
-        var sMax = -Float.MAX_VALUE
-
-        for (f in 0 until nFrames) {
-            val start = (f * hop).coerceIn(0, signal.size - nFft)
-            // Power spectrum via DFT on band
-            val power = FloatArray(nFft / 2 + 1)
-            for (k in binIdx.first() until min(binIdx.last() + 1, nFft / 2)) {
-                var re = 0f
-                var im = 0f
-                val omega = 2.0 * Math.PI * k / nFft
-                for (n in 0 until nFft) {
-                    val sample = signal[start + n] * window[n]
-                    re += (sample * cos(omega * n)).toFloat()
-                    im -= (sample * sin(omega * n)).toFloat()
-                }
-                power[k] = re * re + im * im
-            }
-
-            // Mel filterbank integration
-            for (m in 0 until nMels) {
-                val fLeft = binIdx[m]
-                val fCenter = binIdx[m + 1]
-                val fRight = binIdx[m + 2]
-                var melEnergy = 0f
-
-                for (k in fLeft until fCenter) {
-                    if (fCenter > fLeft) melEnergy += power[k] * (k - fLeft).toFloat() / (fCenter - fLeft)
-                }
-                for (k in fCenter until fRight) {
-                    if (fRight > fCenter) melEnergy += power[k] * (fRight - k).toFloat() / (fRight - fCenter)
-                }
-
-                val logMel = (10.0f * log10(melEnergy + 1e-9f))
-                spec2D[m][f] = logMel
-                if (logMel < sMin) sMin = logMel
-                if (logMel > sMax) sMax = logMel
-            }
-        }
-
-        // Normalize to [-1.0, 1.0]
-        val range = if (sMax > sMin) sMax - sMin else 1f
-        val outTensor = FloatArray(nMels * nFrames)
-        var p = 0
-        for (m in 0 until nMels) {
-            for (f in 0 until nFrames) {
-                val norm = 2.0f * (spec2D[m][f] - sMin) / range - 1.0f
-                outTensor[p++] = norm
-            }
-        }
-        return outTensor
-    }
-
-    private fun saveWav(filename: String, data: FloatArray, sampleRate: Int) {
-        val file = File(context.cacheDir, filename)
-        val out = FileOutputStream(file)
-        
-        val pcm = ByteArray(data.size * 2)
-        var idx = 0
-        for (f in data) {
-            val s = (f.coerceIn(-1f, 1f) * 32767).toInt().toShort()
-            pcm[idx++] = (s.toInt() and 0xFF).toByte()
-            pcm[idx++] = ((s.toInt() shr 8) and 0xFF).toByte()
-        }
-        
-        val totalDataLen = pcm.size + 36
-        val byteRate = sampleRate * 2
-        
-        val header = ByteArray(44)
-        header[0] = 'R'.code.toByte(); header[1] = 'I'.code.toByte(); header[2] = 'F'.code.toByte(); header[3] = 'F'.code.toByte()
-        header[4] = (totalDataLen and 0xff).toByte(); header[5] = ((totalDataLen shr 8) and 0xff).toByte(); header[6] = ((totalDataLen shr 16) and 0xff).toByte(); header[7] = ((totalDataLen shr 24) and 0xff).toByte()
-        header[8] = 'W'.code.toByte(); header[9] = 'A'.code.toByte(); header[10] = 'V'.code.toByte(); header[11] = 'E'.code.toByte()
-        header[12] = 'f'.code.toByte(); header[13] = 'm'.code.toByte(); header[14] = 't'.code.toByte(); header[15] = ' '.code.toByte()
-        header[16] = 16; header[17] = 0; header[18] = 0; header[19] = 0
-        header[20] = 1; header[21] = 0
-        header[22] = 1; header[23] = 0 // 1 channel
-        header[24] = (sampleRate and 0xff).toByte(); header[25] = ((sampleRate shr 8) and 0xff).toByte(); header[26] = ((sampleRate shr 16) and 0xff).toByte(); header[27] = ((sampleRate shr 24) and 0xff).toByte()
-        header[28] = (byteRate and 0xff).toByte(); header[29] = ((byteRate shr 8) and 0xff).toByte(); header[30] = ((byteRate shr 16) and 0xff).toByte(); header[31] = ((byteRate shr 24) and 0xff).toByte()
-        header[32] = 2; header[33] = 0 // block align
-        header[34] = 16; header[35] = 0 // bits per sample
-        header[36] = 'd'.code.toByte(); header[37] = 'a'.code.toByte(); header[38] = 't'.code.toByte(); header[39] = 'a'.code.toByte()
-        header[40] = (pcm.size and 0xff).toByte(); header[41] = ((pcm.size shr 8) and 0xff).toByte(); header[42] = ((pcm.size shr 16) and 0xff).toByte(); header[43] = ((pcm.size shr 24) and 0xff).toByte()
-        
-        out.write(header)
-        out.write(pcm)
-        out.close()
-    }
-
-    private fun computeRT60(rir: FloatArray, validLen: Int): RT60Result {
+    internal fun computeRT60(rir: FloatArray, validLen: Int): RT60Result {
         val safeValidLen = min(validLen, rir.size)
         if (safeValidLen <= 0) return RT60Result.InvalidSignal()
 
+        // Find the absolute peak within the valid window
         var maxIdx = 0
         var maxVal = 0f
         for (i in 0 until safeValidLen) {
             val absVal = abs(rir[i])
-            if (absVal > maxVal) {
-                maxVal = absVal
-                maxIdx = i
-            }
+            if (absVal > maxVal) { maxVal = absVal; maxIdx = i }
         }
         if (maxVal < 1e-6f) return RT60Result.InvalidSignal()
 
         val validTailLen = safeValidLen - maxIdx
-        val tailMs = (validTailLen.toFloat() / sampleRate) * 1000f
-        val minTailSamples = sampleRate / 10 // 100 ms minimum tail = 4800 samples at 48 kHz
+        val tailMs = (validTailLen.toFloat() / SAMPLE_RATE) * 1000f
+        val minTailSamples = SAMPLE_RATE / 10  // 100 ms minimum
+
         if (validTailLen < minTailSamples) {
             return RT60Result.RecordingTooShort(
-                peakIndex = maxIdx,
-                tailMs = tailMs,
-                has5dB = false,
-                has25dB = false,
-                maxDecayDb = 0f
+                peakIndex = maxIdx, tailMs = tailMs,
+                has5dB = false, has25dB = false, maxDecayDb = 0f
             )
         }
 
+        // Schroeder backward energy integral (double precision for accuracy)
         val energy = DoubleArray(validTailLen)
         var cumulative = 0.0
         for (i in validTailLen - 1 downTo 0) {
@@ -588,7 +666,9 @@ class SonarEngine(private val context: Context) {
             energy[i] = cumulative
         }
 
-        val maxEnergy = energy[0]
+        // Priority-8 fix: use the actual maximum of the integral rather than
+        // assuming energy[0] is always the peak (defensive against noisy IRs).
+        val maxEnergy = energy.maxOrNull() ?: 0.0
         if (maxEnergy <= 1e-12) return RT60Result.InvalidSignal(peakIndex = maxIdx, tailMs = tailMs)
 
         val dbEnergy = FloatArray(validTailLen)
@@ -601,43 +681,322 @@ class SonarEngine(private val context: Context) {
         }
         val maxDecayDb = abs(minDb)
 
-        var idx5 = -1
+        var idx5  = -1
         var idx25 = -1
         for (i in 0 until validTailLen) {
-            if (idx5 == -1 && dbEnergy[i] <= -5.0f) {
-                idx5 = i
-            }
-            if (idx25 == -1 && dbEnergy[i] <= -25.0f) {
-                idx25 = i
-            }
+            if (idx5  == -1 && dbEnergy[i] <= -5.0f)  idx5  = i
+            if (idx25 == -1 && dbEnergy[i] <= -25.0f) idx25 = i
         }
 
-        val has5dB = idx5 != -1
+        val has5dB  = idx5  != -1
         val has25dB = idx25 != -1
 
-        // ONLY calculate T20 when BOTH -5dB and -25dB are valid within the valid correlation range
+        // T20: measure time for 20 dB drop (from −5 dB to −25 dB), scale ×3 → RT60
         if (has5dB && has25dB && idx25 > idx5) {
             val samplesFor20dB = (idx25 - idx5).toFloat()
-            val timeFor20dB = samplesFor20dB / sampleRate
-            val rt60 = timeFor20dB * 3.0f
+            val timeFor20dB    = samplesFor20dB / SAMPLE_RATE
+            val rt60           = timeFor20dB * 3.0f
+
+            // Check whether idx25 is dangerously close to the end of the tail
+            val tailClipMarginSamples = (RT60_TAIL_CLIP_MARGIN_MS / 1000f * SAMPLE_RATE).toInt()
+            val rt60Clipped = idx25 >= (validTailLen - tailClipMarginSamples)
+
             return RT60Result.Reliable(
-                rt60 = rt60,
-                peakIndex = maxIdx,
-                tailMs = tailMs,
-                has5dB = true,
-                has25dB = true,
-                maxDecayDb = maxDecayDb
+                rt60 = rt60, rt60Clipped = rt60Clipped,
+                peakIndex = maxIdx, tailMs = tailMs,
+                has5dB = true, has25dB = true, maxDecayDb = maxDecayDb
             )
         }
 
-        // NO FALLBACK MULTIPLYING BY 4!
         return RT60Result.InsufficientDecayRange(
-            peakIndex = maxIdx,
-            tailMs = tailMs,
-            has5dB = has5dB,
-            has25dB = has25dB,
-            maxDecayDb = maxDecayDb
+            peakIndex = maxIdx, tailMs = tailMs,
+            has5dB = has5dB, has25dB = has25dB, maxDecayDb = maxDecayDb
         )
     }
-}
 
+    // -----------------------------------------------------------------------
+    // Status / room-type text builders
+    // -----------------------------------------------------------------------
+
+    private fun buildRT60StatusText(rt60Result: RT60Result): String = when (rt60Result) {
+        is RT60Result.Reliable ->
+            if (rt60Result.rt60Clipped)
+                String.format(Locale.US, "%.2f s (may be truncated)", rt60Result.rt60)
+            else
+                String.format(Locale.US, "%.2f s", rt60Result.rt60)
+        is RT60Result.InsufficientDecayRange ->
+            String.format(Locale.US, "Unreliable (Max Decay: -%.1f dB)", rt60Result.maxDecayDb)
+        is RT60Result.RecordingTooShort ->
+            String.format(Locale.US, "Unreliable (Tail < 100ms: %.0fms)", rt60Result.tailMs)
+        is RT60Result.InvalidSignal ->
+            "Unreliable (Invalid / Silent Signal)"
+    }
+
+    private fun buildRoomType(rt60Result: RT60Result): String = when (rt60Result) {
+        is RT60Result.Reliable -> when {
+            rt60Result.rt60 < 0.35f           -> "Small Damped Room (Office / Closet)"
+            rt60Result.rt60 in 0.35f..0.75f   -> "Medium Standard Room (Bedroom)"
+            rt60Result.rt60 in 0.75f..1.2f    -> "Large Echoey Space (Hallway / Tile)"
+            else                               -> "Vast Acoustic Environment (Hall / Cave)"
+        }
+        else -> "Uncertain Environment (Scan Rejected)"
+    }
+
+    // -----------------------------------------------------------------------
+    // Raw STFT spectrogram (visualisation — unchanged logic)
+    // -----------------------------------------------------------------------
+
+    private fun computeRawSpectrogram(signal: FloatArray, nFrames: Int, nBins: Int): FloatArray {
+        val rawFftSize = 1024
+        val maxStart = signal.size - rawFftSize
+        val spec2D = Array(nBins) { FloatArray(nFrames) }
+        val window = FloatArray(rawFftSize) {
+            0.5f * (1.0f - cos(2.0f * Math.PI.toFloat() * it / rawFftSize))
+        }
+        val windowSum = window.sum()
+        val fft1D = FloatFFT_1D(rawFftSize.toLong())
+
+        for (f in 0 until nFrames) {
+            val start = if (nFrames <= 1) 0
+                        else ((f.toDouble() / (nFrames - 1)) * maxStart).toInt()
+            val fftBuffer = FloatArray(rawFftSize * 2)
+            for (n in 0 until rawFftSize) {
+                fftBuffer[2 * n]     = signal[start + n] * window[n]
+                fftBuffer[2 * n + 1] = 0f
+            }
+            fft1D.complexForward(fftBuffer)
+            for (k in 0 until nBins) {
+                val binIndex = k * 4
+                val re = fftBuffer[2 * binIndex]
+                val im = fftBuffer[2 * binIndex + 1]
+                val power = (re * re + im * im) / (windowSum * windowSum)
+                val db = 10f * log10(power + 1e-12f)
+                spec2D[k][f] = db.coerceIn(-80f, 0f)
+            }
+        }
+
+        val outTensor = FloatArray(nBins * nFrames)
+        var p = 0
+        for (k in 0 until nBins) for (f in 0 until nFrames) outTensor[p++] = spec2D[k][f]
+        return outTensor
+    }
+
+    // -----------------------------------------------------------------------
+    // Mel spectrogram (unchanged algorithm, now receives trimmed IR)
+    // -----------------------------------------------------------------------
+
+    internal fun computeMelSpectrogram(signal: FloatArray): FloatArray {
+        val nFrames = 128
+        // Guard: if the trimmed IR is shorter than nFft, pad with zeros.
+        val paddedSignal = if (signal.size < N_FFT) {
+            signal.copyOf(N_FFT)
+        } else {
+            signal
+        }
+        val hop = max(1, (paddedSignal.size - N_FFT) / nFrames)
+        val spec2D = Array(N_MELS) { FloatArray(nFrames) }
+
+        val window = FloatArray(N_FFT) {
+            0.5f * (1.0f - cos(2.0f * Math.PI.toFloat() * it / N_FFT))
+        }
+
+        val melMin = 2595.0f * log10(1.0f + F_MIN / 700.0f)
+        val melMax = 2595.0f * log10(1.0f + F_MAX / 700.0f)
+        val melBins = FloatArray(N_MELS + 2) {
+            val m = melMin + (melMax - melMin) * it / (N_MELS + 1)
+            700.0f * (10.0f.pow(m / 2595.0f) - 1.0f)
+        }
+        val binIdx = IntArray(N_MELS + 2) {
+            ((N_FFT + 1) * melBins[it] / SAMPLE_RATE).toInt().coerceIn(0, N_FFT / 2)
+        }
+
+        var sMin = Float.MAX_VALUE
+        var sMax = -Float.MAX_VALUE
+
+        for (f in 0 until nFrames) {
+            val start = (f * hop).coerceIn(0, paddedSignal.size - N_FFT)
+            val power = FloatArray(N_FFT / 2 + 1)
+            for (k in binIdx.first() until min(binIdx.last() + 1, N_FFT / 2)) {
+                var re = 0f; var im = 0f
+                val omega = 2.0 * Math.PI * k / N_FFT
+                for (n in 0 until N_FFT) {
+                    val sample = paddedSignal[start + n] * window[n]
+                    re += (sample * cos(omega * n)).toFloat()
+                    im -= (sample * sin(omega * n)).toFloat()
+                }
+                power[k] = re * re + im * im
+            }
+            for (m in 0 until N_MELS) {
+                val fLeft   = binIdx[m]
+                val fCenter = binIdx[m + 1]
+                val fRight  = binIdx[m + 2]
+                var melEnergy = 0f
+                for (k in fLeft until fCenter) {
+                    if (fCenter > fLeft) melEnergy += power[k] * (k - fLeft).toFloat() / (fCenter - fLeft)
+                }
+                for (k in fCenter until fRight) {
+                    if (fRight > fCenter) melEnergy += power[k] * (fRight - k).toFloat() / (fRight - fCenter)
+                }
+                val logMel = 10.0f * log10(melEnergy + 1e-9f)
+                spec2D[m][f] = logMel
+                if (logMel < sMin) sMin = logMel
+                if (logMel > sMax) sMax = logMel
+            }
+        }
+
+        val range = if (sMax > sMin) sMax - sMin else 1f
+        val outTensor = FloatArray(N_MELS * nFrames)
+        var p = 0
+        for (m in 0 until N_MELS) for (f in 0 until nFrames) {
+            outTensor[p++] = 2.0f * (spec2D[m][f] - sMin) / range - 1.0f
+        }
+        return outTensor
+    }
+
+    // -----------------------------------------------------------------------
+    // WAV serialiser (unchanged)
+    // -----------------------------------------------------------------------
+
+    private fun saveWav(filename: String, data: FloatArray, sampleRate: Int) {
+        val file = File(context.cacheDir, filename)
+        FileOutputStream(file).use { out ->
+            val pcm = ByteArray(data.size * 2)
+            var idx = 0
+            for (f in data) {
+                val s = (f.coerceIn(-1f, 1f) * 32767).toInt().toShort()
+                pcm[idx++] = (s.toInt() and 0xFF).toByte()
+                pcm[idx++] = ((s.toInt() shr 8) and 0xFF).toByte()
+            }
+            val totalDataLen = pcm.size + 36
+            val byteRate = sampleRate * 2
+            val header = ByteArray(44).also { h ->
+                h[0]='R'.code.toByte(); h[1]='I'.code.toByte(); h[2]='F'.code.toByte(); h[3]='F'.code.toByte()
+                h[4]=(totalDataLen and 0xff).toByte(); h[5]=((totalDataLen shr 8) and 0xff).toByte()
+                h[6]=((totalDataLen shr 16) and 0xff).toByte(); h[7]=((totalDataLen shr 24) and 0xff).toByte()
+                h[8]='W'.code.toByte(); h[9]='A'.code.toByte(); h[10]='V'.code.toByte(); h[11]='E'.code.toByte()
+                h[12]='f'.code.toByte(); h[13]='m'.code.toByte(); h[14]='t'.code.toByte(); h[15]=' '.code.toByte()
+                h[16]=16; h[17]=0; h[18]=0; h[19]=0
+                h[20]=1; h[21]=0
+                h[22]=1; h[23]=0
+                h[24]=(sampleRate and 0xff).toByte(); h[25]=((sampleRate shr 8) and 0xff).toByte()
+                h[26]=((sampleRate shr 16) and 0xff).toByte(); h[27]=((sampleRate shr 24) and 0xff).toByte()
+                h[28]=(byteRate and 0xff).toByte(); h[29]=((byteRate shr 8) and 0xff).toByte()
+                h[30]=((byteRate shr 16) and 0xff).toByte(); h[31]=((byteRate shr 24) and 0xff).toByte()
+                h[32]=2; h[33]=0
+                h[34]=16; h[35]=0
+                h[36]='d'.code.toByte(); h[37]='a'.code.toByte(); h[38]='t'.code.toByte(); h[39]='a'.code.toByte()
+                h[40]=(pcm.size and 0xff).toByte(); h[41]=((pcm.size shr 8) and 0xff).toByte()
+                h[42]=((pcm.size shr 16) and 0xff).toByte(); h[43]=((pcm.size shr 24) and 0xff).toByte()
+            }
+            out.write(header)
+            out.write(pcm)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Priority-9: Diagnostic file writer
+    // -----------------------------------------------------------------------
+
+    private fun writeDiagnosticFiles(
+        ts: String, recordedBuffer: FloatArray, chirp: FloatArray, rir: FloatArray,
+        maxAmp: Float, rms: Float, clipPercentage: Float,
+        filterResult: MatchedFilterResult, rt60Result: RT60Result,
+        rt60StatusText: String, effectsLog: EffectsLog, durationSec: Float
+    ) {
+        try {
+            saveWav("diag_${ts}_mic.wav",   recordedBuffer, SAMPLE_RATE)
+            saveWav("diag_${ts}_chirp.wav", chirp,          SAMPLE_RATE)
+
+            File(context.cacheDir, "diag_${ts}_correlation.csv").printWriter().use { out ->
+                out.println("time_sec,amplitude")
+                for (i in rir.indices) out.println("${i.toFloat() / SAMPLE_RATE},${rir[i]}")
+            }
+
+            val corrMaxIdx  = filterResult.maxAbsIdx
+            val corrMaxVal  = filterResult.maxAbsVal
+            val corrPeakTimeMs   = corrMaxIdx.toFloat() / SAMPLE_RATE * 1000f
+            val postPeakSamples  = filterResult.validFullWindowLength - corrMaxIdx
+            val postPeakTimeMs   = max(0, postPeakSamples).toFloat() / SAMPLE_RATE * 1000f
+
+            val json = JSONObject().apply {
+                put("scan_id",                ts)
+                put("sample_rate",            SAMPLE_RATE)
+                put("recording_duration_sec", durationSec)
+                put("chirp_duration_sec",     CHIRP_DURATION_S)
+                put("mic_metrics", JSONObject().apply {
+                    put("peak_amplitude",    maxAmp)
+                    put("rms_amplitude",     rms)
+                    put("clipping_percentage", clipPercentage)
+                })
+                put("correlation_metrics", JSONObject().apply {
+                    put("peak_index",             corrMaxIdx)
+                    put("peak_time_ms",           corrPeakTimeMs)
+                    put("peak_amplitude",         corrMaxVal)
+                    put("peak_is_at_start",       filterResult.peakIsAtStart)
+                    put("available_tail_samples", postPeakSamples)
+                    put("available_tail_ms",      postPeakTimeMs)
+                })
+                put("audio_effects", JSONObject().apply {
+                    put("aec_available",        effectsLog.aecAvailable)
+                    put("aec_was_enabled",      effectsLog.aecWasEnabled)
+                    put("aec_disabled_by_app",  effectsLog.aecDisabledByApp)
+                    put("agc_available",        effectsLog.agcAvailable)
+                    put("agc_was_enabled",      effectsLog.agcWasEnabled)
+                    put("agc_disabled_by_app",  effectsLog.agcDisabledByApp)
+                    put("ns_available",         effectsLog.nsAvailable)
+                    put("ns_was_enabled",       effectsLog.nsWasEnabled)
+                    put("ns_disabled_by_app",   effectsLog.nsDisabledByApp)
+                })
+                put("rt60_diagnostics", JSONObject().apply {
+                    put("is_reliable",             rt60Result is RT60Result.Reliable)
+                    put("rt60_clipped",            (rt60Result as? RT60Result.Reliable)?.rt60Clipped ?: false)
+                    put("peak_index",              rt60Result.peakIndex)
+                    put("tail_duration_ms",        rt60Result.tailMs)
+                    put("has_minus_5db_crossing",  rt60Result.has5dB)
+                    put("has_minus_25db_crossing", rt60Result.has25dB)
+                    put("available_decay_range_db",rt60Result.maxDecayDb)
+                    put("status_description",      rt60StatusText)
+                })
+            }
+            File(context.cacheDir, "diag_${ts}_meta.json").writeText(json.toString(2))
+            Log.i(TAG, "Diagnostic files written for scan $ts")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to write diagnostic files: ${e.message}", e)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Priority-9: Lightweight scan summary (written after every scan)
+    // -----------------------------------------------------------------------
+
+    private fun writeScanSummary(
+        ts: String, isDiagnostic: Boolean, durationSec: Float,
+        maxAmp: Float, rms: Float, clipPercentage: Float,
+        filterResult: MatchedFilterResult, rt60Result: RT60Result,
+        rt60StatusText: String, dimsPlausible: Boolean, warnings: List<String>
+    ) {
+        try {
+            val json = JSONObject().apply {
+                put("scan_id",             ts)
+                put("is_diagnostic",       isDiagnostic)
+                put("duration_sec",        durationSec)
+                put("mic_peak",            maxAmp)
+                put("mic_rms",             rms)
+                put("clip_percent",        clipPercentage)
+                put("ir_peak_sample",      filterResult.maxAbsIdx)
+                put("ir_peak_ms",          filterResult.maxAbsIdx.toFloat() / SAMPLE_RATE * 1000f)
+                put("peak_is_at_start",    filterResult.peakIsAtStart)
+                put("rt60_status",         rt60StatusText)
+                put("rt60_reliable",       rt60Result is RT60Result.Reliable)
+                put("rt60_clipped",        (rt60Result as? RT60Result.Reliable)?.rt60Clipped ?: false)
+                put("dims_plausible",      dimsPlausible)
+                put("warnings", JSONArray().also { arr ->
+                    warnings.forEach { arr.put(it) }
+                })
+            }
+            File(context.cacheDir, "scan_${ts}_summary.json").writeText(json.toString(2))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to write scan summary: ${e.message}")
+        }
+    }
+}

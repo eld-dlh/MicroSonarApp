@@ -1,0 +1,87 @@
+{
+  "_fixture_description": "Fixture 05 — Diagnostic scan with multiple quality warnings. 1.5 s recording duration. Three concurrent issues: (1) signal clipping detected (3.2% of samples at full scale — device speaker too close to a hard wall), (2) the correlation peak appears at the start of the recording (peak_is_at_start = true — possible electronic bleed-through rather than a room reflection), (3) the -25 dB RT60 crossing was detected within 20 ms of the tail end (rt60_clipped = true — the measured RT60 is a lower bound, the actual reverberation time may be longer). Despite these issues the scan returned 'success' — but game_profile.is_reliable reflects the degraded quality. ML estimates show implausible dimensions (dims_plausible = false), likely because the clipping corrupted the mel spectrogram fed to the ONNX model.",
+  "contract_version": "1.0.0",
+  "scan_id": "20261128_132248",
+  "timestamp_utc": "2026-11-28T07:52:48Z",
+  "scan_mode": "diagnostic",
+
+  "scan_status": {
+    "outcome": "success",
+    "failure_reason": null,
+    "failure_message": null
+  },
+
+  "device_audio_config": {
+    "sample_rate_hz": 48000,
+    "chirp_frequency_start_hz": 18000,
+    "chirp_frequency_end_hz": 22000,
+    "chirp_duration_ms": 100,
+    "recording_duration_ms": 1500,
+    "aec_available": true,
+    "aec_was_enabled_before_scan": true,
+    "aec_disabled_by_app": true,
+    "agc_available": true,
+    "agc_was_enabled_before_scan": true,
+    "agc_disabled_by_app": true,
+    "ns_available": true,
+    "ns_was_enabled_before_scan": true,
+    "ns_disabled_by_app": true
+  },
+
+  "signal_quality": {
+    "mic_peak_amplitude": 0.9992,
+    "mic_rms_amplitude": 0.2841,
+    "clipping_percent": 3.2,
+    "ir_peak_sample_index": 48,
+    "ir_peak_time_ms": 1.0,
+    "correlation_peak_amplitude": 1847.52,
+    "peak_is_at_start": true,
+    "warnings": [
+      "Signal clipping detected: 3.2% of samples are at full scale. Move the device further from reflective surfaces or lower media volume.",
+      "Correlation peak is within 2 ms of recording start — this may be electronic bleed-through rather than a room reflection.",
+      "RT60 tail may be truncated by the recording window. The reverberation time could be longer than measured.",
+      "ONNX dimension output is implausible (61.3, 0.2, 128.7 m). ML estimate should not be trusted."
+    ]
+  },
+
+  "dsp_features": {
+    "rt60_status": "reliable",
+    "rt60_seconds": 1.31,
+    "rt60_clipped": true,
+    "ir_tail_ms": 1448.0,
+    "has_minus_5db_crossing": true,
+    "has_minus_25db_crossing": true,
+    "max_decay_db": 25.4
+  },
+
+  "acoustic_characteristics": {
+    "room_type_label": "Vast Acoustic Environment (Hall / Cave)",
+    "rt60_seconds": 1.31,
+    "rt60_status_text": "1.31 s (may be truncated)"
+  },
+
+  "ml_estimates": {
+    "dims_plausible": false,
+    "width_m": 61.3,
+    "length_m": 0.2,
+    "height_m": 128.7,
+    "volume_m3": 1577.682,
+    "dominant_material": "Concrete",
+    "material_confidence": 0.38,
+    "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+  },
+
+  "game_profile": {
+    "environment_tier": "VAST_CAVERN",
+    "reverb_time_sec": 1.31,
+    "suggested_map_scale": 2.5,
+    "suggested_audio_reverb_level": 0.655,
+    "is_reliable": true
+  },
+
+  "debug": {
+    "impulse_response_trimmed_length_samples": 71952,
+    "valid_window_length_samples": 72001,
+    "onnx_model_size_bytes": 180210
+  }
+}

@@ -38,25 +38,31 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         tvDimensions = findViewById(R.id.tvDimensions)
-        tvVolume = findViewById(R.id.tvVolume)
-        tvMaterial = findViewById(R.id.tvMaterial)
-        tvRT60 = findViewById(R.id.tvRT60)
-        tvRoomType = findViewById(R.id.tvRoomType)
+        tvVolume     = findViewById(R.id.tvVolume)
+        tvMaterial   = findViewById(R.id.tvMaterial)
+        tvRT60       = findViewById(R.id.tvRT60)
+        tvRoomType   = findViewById(R.id.tvRoomType)
         tvConfidence = findViewById(R.id.tvConfidence)
-        tvMicLevel = findViewById(R.id.tvMicLevel)
-        btnPing = findViewById(R.id.btnPing)
+        tvMicLevel   = findViewById(R.id.tvMicLevel)
+        btnPing      = findViewById(R.id.btnPing)
         btnDiagnostic = findViewById(R.id.btnDiagnostic)
         waveformChart = findViewById(R.id.waveformChart)
-        
+
         setupChart()
 
         // Request Audio Recording Permission
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(
+                this, arrayOf(Manifest.permission.RECORD_AUDIO), 101
+            )
         }
 
         sonarEngine = SonarEngine(this)
 
+        // ------------------------------------------------------------------ //
+        // DIAGNOSTIC button                                                   //
+        // ------------------------------------------------------------------ //
         btnDiagnostic.setOnClickListener {
             btnDiagnostic.isEnabled = false
             btnPing.isEnabled = false
@@ -65,20 +71,19 @@ class MainActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 try {
                     val metrics = sonarEngine.runSweep(isDiagnostic = true)
-                    
-                    // Display raw metrics
-                    tvDimensions.text = String.format("%.2fm × %.2fm × %.2fm", metrics.width, metrics.length, metrics.height)
-                    tvVolume.text = String.format("Room Volume: %.1f m³\n(Experimental ML Estimate)", metrics.volume)
-                    tvMaterial.text = "Material: ${metrics.material}\n(Experimental ML Estimate)"
-                    tvRT60.text = String.format("Reverb Time (RT60): %.2f s", metrics.rt60)
-                    tvRoomType.text = metrics.roomType
-                    tvConfidence.text = String.format("Confidence: %.1f%%", metrics.confidence * 100f)
-                    tvMicLevel.text = String.format("Mic Peak Signal: %.3f", metrics.maxMicLevel)
-                    
-                    // Render waveform visualizer
+                    displayMetrics(metrics)
                     renderWaveform(metrics.impulseResponse)
-                    
-                    Toast.makeText(this@MainActivity, "Diagnostic scan complete. Check Cache directory.", Toast.LENGTH_LONG).show()
+
+                    val msg = buildString {
+                        append("Diagnostic scan complete. Check Cache directory.")
+                        if (metrics.warnings.isNotEmpty()) {
+                            append("\n⚠ ${metrics.warnings.size} warning(s) — see logcat/summary.")
+                        }
+                    }
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+
+                } catch (e: ScanFailureException) {
+                    Toast.makeText(this@MainActivity, "Scan failed: ${e.message}", Toast.LENGTH_LONG).show()
                 } catch (e: Exception) {
                     Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
                 } finally {
@@ -89,6 +94,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // ------------------------------------------------------------------ //
+        // PING button                                                         //
+        // ------------------------------------------------------------------ //
         btnPing.setOnClickListener {
             btnPing.isEnabled = false
             btnDiagnostic.isEnabled = false
@@ -97,27 +105,28 @@ class MainActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 try {
                     val metrics = sonarEngine.runSweep()
-                    
-                    // Display raw metrics
-                    tvDimensions.text = String.format("%.2fm × %.2fm × %.2fm", metrics.width, metrics.length, metrics.height)
-                    tvVolume.text = String.format("Room Volume: %.1f m³\n(Experimental ML Estimate)", metrics.volume)
-                    tvMaterial.text = "Material: ${metrics.material}\n(Experimental ML Estimate)"
-                    tvRT60.text = String.format("Reverb Time (RT60): %.2f s", metrics.rt60)
-                    tvRoomType.text = metrics.roomType
-                    tvConfidence.text = String.format("Confidence: %.1f%%", metrics.confidence * 100f)
-                    tvMicLevel.text = String.format("Mic Peak Signal: %.3f", metrics.maxMicLevel)
-                    
+                    displayMetrics(metrics)
+                    renderWaveform(metrics.impulseResponse)
+
                     // Translate for Game Engine
                     val gameProfile = GameAcousticApi.translateMetricsToGameProfile(metrics)
-                    
-                    // Render waveform visualizer
-                    renderWaveform(metrics.impulseResponse)
-                    
+
                     if (gameProfile.isReliable) {
-                        Toast.makeText(this@MainActivity, "Game API: Triggering Map Scale x${gameProfile.suggestedMapScale}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Game API: Triggering Map Scale x${gameProfile.suggestedMapScale}",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     } else {
-                        Toast.makeText(this@MainActivity, "Game API: Unreliable scan. Mic signal too low.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Game API: Unreliable scan. Mic signal too low.",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
+
+                } catch (e: ScanFailureException) {
+                    Toast.makeText(this@MainActivity, "Scan failed: ${e.message}", Toast.LENGTH_LONG).show()
                 } catch (e: Exception) {
                     Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
                 } finally {
@@ -129,37 +138,77 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ----------------------------------------------------------------------- //
+    // Shared metric display — applies dimension plausibility badge             //
+    // ----------------------------------------------------------------------- //
+
+    private fun displayMetrics(metrics: RoomMetrics) {
+        // Dimensions: prefix with [Measurement Unreliable] when ONNX output is
+        // outside plausible physical bounds.
+        if (metrics.dimsPlausible) {
+            tvDimensions.text = String.format(
+                "%.2fm × %.2fm × %.2fm", metrics.width, metrics.length, metrics.height
+            )
+            tvVolume.text = String.format(
+                "Room Volume: %.1f m³\n(Experimental ML Estimate)", metrics.volume
+            )
+        } else {
+            tvDimensions.text = String.format(
+                "[Measurement Unreliable]\n%.2fm × %.2fm × %.2fm",
+                metrics.width, metrics.length, metrics.height
+            )
+            tvVolume.text = String.format(
+                "Room Volume: %.1f m³\n(ML Estimate — Implausible)", metrics.volume
+            )
+        }
+
+        tvMaterial.text   = "Material: ${metrics.material}\n(Experimental ML Estimate)"
+        tvRT60.text       = "Reverb Time (RT60): ${metrics.rt60StatusText}"
+        tvRoomType.text   = metrics.roomType
+        tvConfidence.text = String.format("Confidence: %.1f%%", metrics.confidence * 100f)
+        tvMicLevel.text   = String.format("Mic Peak Signal: %.3f", metrics.maxMicLevel)
+    }
+
+    // ----------------------------------------------------------------------- //
+    // Chart setup                                                               //
+    // ----------------------------------------------------------------------- //
+
     private fun setupChart() {
         waveformChart.apply {
             description.isEnabled = false
-            legend.isEnabled = false
+            legend.isEnabled      = false
             setTouchEnabled(true)
-            isDragEnabled = true
+            isDragEnabled         = true
             setScaleEnabled(true)
             setPinchZoom(true)
-            
-            // Set dark theme styling
+
             xAxis.apply {
                 position = XAxis.XAxisPosition.BOTTOM
                 setDrawGridLines(false)
                 textColor = Color.LTGRAY
             }
-            
+
             axisLeft.apply {
                 setDrawGridLines(false)
-                textColor = Color.LTGRAY
-                axisMaximum = 1.0f
-                axisMinimum = -1.0f
+                textColor    = Color.LTGRAY
+                axisMaximum  =  1.0f
+                axisMinimum  = -1.0f
             }
             axisRight.isEnabled = false
         }
     }
 
+    // ----------------------------------------------------------------------- //
+    // Waveform renderer                                                         //
+    // ----------------------------------------------------------------------- //
+
     private fun renderWaveform(ir: FloatArray) {
-        // Downsample the impulse response to 1000 points to prevent chart lag
+        // Downsample the impulse response to 1000 points to prevent chart lag.
+        // The IR is now trimmed to start from the detected direct-path peak,
+        // so x-axis time is relative to the peak rather than the recording start.
         val targetPoints = 1000
         val step = (ir.size / targetPoints).coerceAtLeast(1)
-        
+
         val entries = ArrayList<Entry>()
         for (i in ir.indices step step) {
             val timeMillis = (i.toFloat() / 48000f) * 1000f
@@ -167,11 +216,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         val dataSet = LineDataSet(entries, "Impulse Response").apply {
-            color = Color.parseColor("#00E5FF")
+            color     = Color.parseColor("#00E5FF")
             lineWidth = 1.5f
             setDrawCircles(false)
             setDrawValues(false)
-            mode = LineDataSet.Mode.CUBIC_BEZIER
+            mode      = LineDataSet.Mode.CUBIC_BEZIER
         }
 
         waveformChart.data = LineData(dataSet)

@@ -1,0 +1,82 @@
+{
+  "_fixture_description": "Fixture 04 — Insufficient RT60 decay. The scan completed and the signal quality is adequate (mic_peak = 0.179), but the room's energy decay did not reach -25 dB within the available recording window. This is rt60_status = 'insufficient_decay'. Common causes: heavily carpeted/damped room (genuine short RT60 that never reaches -25 dB in 0.5 s tail), anechoic environment, or the device speaker is too quiet relative to ambient noise. The ONNX model still ran and produced ML estimates. game_profile.is_reliable = false because RT60Result is not Reliable. Godot consumer should fall back to default acoustic parameters.",
+  "contract_version": "1.0.0",
+  "scan_id": "20261128_114507",
+  "timestamp_utc": "2026-11-28T06:15:07Z",
+  "scan_mode": "normal",
+
+  "scan_status": {
+    "outcome": "success",
+    "failure_reason": null,
+    "failure_message": null
+  },
+
+  "device_audio_config": {
+    "sample_rate_hz": 48000,
+    "chirp_frequency_start_hz": 18000,
+    "chirp_frequency_end_hz": 22000,
+    "chirp_duration_ms": 100,
+    "recording_duration_ms": 600,
+    "aec_available": true,
+    "aec_was_enabled_before_scan": false,
+    "aec_disabled_by_app": false,
+    "agc_available": true,
+    "agc_was_enabled_before_scan": true,
+    "agc_disabled_by_app": true,
+    "ns_available": true,
+    "ns_was_enabled_before_scan": true,
+    "ns_disabled_by_app": true
+  },
+
+  "signal_quality": {
+    "mic_peak_amplitude": 0.1793,
+    "mic_rms_amplitude": 0.0238,
+    "clipping_percent": 0.0,
+    "ir_peak_sample_index": 2592,
+    "ir_peak_time_ms": 54.0,
+    "correlation_peak_amplitude": 81.14,
+    "peak_is_at_start": false,
+    "warnings": []
+  },
+
+  "dsp_features": {
+    "rt60_status": "insufficient_decay",
+    "rt60_seconds": null,
+    "rt60_clipped": false,
+    "ir_tail_ms": 487.5,
+    "has_minus_5db_crossing": true,
+    "has_minus_25db_crossing": false,
+    "max_decay_db": 8.3
+  },
+
+  "acoustic_characteristics": {
+    "room_type_label": "Uncertain Environment (Scan Rejected)",
+    "rt60_seconds": null,
+    "rt60_status_text": "Unreliable (Max Decay: -8.3 dB)"
+  },
+
+  "ml_estimates": {
+    "dims_plausible": true,
+    "width_m": 2.84,
+    "length_m": 3.52,
+    "height_m": 2.41,
+    "volume_m3": 24.07,
+    "dominant_material": "Carpet",
+    "material_confidence": 0.61,
+    "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+  },
+
+  "game_profile": {
+    "environment_tier": "UNKNOWN",
+    "reverb_time_sec": 0.0,
+    "suggested_map_scale": 1.0,
+    "suggested_audio_reverb_level": 0.0,
+    "is_reliable": false
+  },
+
+  "debug": {
+    "impulse_response_trimmed_length_samples": 23409,
+    "valid_window_length_samples": 24001,
+    "onnx_model_size_bytes": 180210
+  }
+}

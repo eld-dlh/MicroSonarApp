@@ -1,0 +1,82 @@
+{
+  "_fixture_description": "Fixture 01 — Normal scan, reliable RT60, plausible ML estimates. Healthy baseline: standard bedroom, good mic signal, no warnings. This is the target best-case output the Godot consumer should optimise for.",
+  "contract_version": "1.0.0",
+  "scan_id": "20261128_083914",
+  "timestamp_utc": "2026-11-28T03:09:14Z",
+  "scan_mode": "normal",
+
+  "scan_status": {
+    "outcome": "success",
+    "failure_reason": null,
+    "failure_message": null
+  },
+
+  "device_audio_config": {
+    "sample_rate_hz": 48000,
+    "chirp_frequency_start_hz": 18000,
+    "chirp_frequency_end_hz": 22000,
+    "chirp_duration_ms": 100,
+    "recording_duration_ms": 600,
+    "aec_available": true,
+    "aec_was_enabled_before_scan": true,
+    "aec_disabled_by_app": true,
+    "agc_available": true,
+    "agc_was_enabled_before_scan": false,
+    "agc_disabled_by_app": false,
+    "ns_available": true,
+    "ns_was_enabled_before_scan": true,
+    "ns_disabled_by_app": true
+  },
+
+  "signal_quality": {
+    "mic_peak_amplitude": 0.3124,
+    "mic_rms_amplitude": 0.0471,
+    "clipping_percent": 0.0,
+    "ir_peak_sample_index": 2880,
+    "ir_peak_time_ms": 60.0,
+    "correlation_peak_amplitude": 142.73,
+    "peak_is_at_start": false,
+    "warnings": []
+  },
+
+  "dsp_features": {
+    "rt60_status": "reliable",
+    "rt60_seconds": 0.42,
+    "rt60_clipped": false,
+    "ir_tail_ms": 475.0,
+    "has_minus_5db_crossing": true,
+    "has_minus_25db_crossing": true,
+    "max_decay_db": 34.7
+  },
+
+  "acoustic_characteristics": {
+    "room_type_label": "Medium Standard Room (Bedroom)",
+    "rt60_seconds": 0.42,
+    "rt60_status_text": "0.42 s"
+  },
+
+  "ml_estimates": {
+    "dims_plausible": true,
+    "width_m": 3.21,
+    "length_m": 4.87,
+    "height_m": 2.54,
+    "volume_m3": 39.74,
+    "dominant_material": "Drywall",
+    "material_confidence": 0.72,
+    "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+  },
+
+  "game_profile": {
+    "environment_tier": "STANDARD_ROOM",
+    "reverb_time_sec": 0.42,
+    "suggested_map_scale": 1.0,
+    "suggested_audio_reverb_level": 0.21,
+    "is_reliable": true
+  },
+
+  "debug": {
+    "impulse_response_trimmed_length_samples": 22801,
+    "valid_window_length_samples": 24001,
+    "onnx_model_size_bytes": 180210
+  }
+}

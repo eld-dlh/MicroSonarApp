@@ -1,0 +1,438 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/MicroSonarApp/contract/acoustic_data_contract.schema.json",
+  "title": "MicroSonarApp Acoustic Data Contract",
+  "description": "Versioned JSON schema for acoustic scan payloads produced by SonarEngine.kt and GameAcousticApi.kt, consumed by a Godot game engine. Contract version: 1.0.0",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "scan_id",
+    "timestamp_utc",
+    "scan_mode",
+    "scan_status",
+    "device_audio_config"
+  ],
+  "additionalProperties": false,
+  "properties": {
+
+    "_fixture_description": {
+      "type": "string",
+      "description": "Human-readable description of this fixture's scenario. For documentation purposes only. Must not be present in production payloads."
+    },
+
+    "contract_version": {
+      "type": "string",
+      "description": "Semantic version of this contract. The Godot consumer must reject payloads whose MAJOR version differs from its own.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "examples": ["1.0.0"]
+    },
+
+    "scan_id": {
+      "type": "string",
+      "description": "Unique scan identifier in yyyyMMdd_HHmmss format (UTC). Matches the filename prefix of diagnostic files written to Android cacheDir.",
+      "pattern": "^\\d{8}_\\d{6}$",
+      "examples": ["20261128_003322"]
+    },
+
+    "timestamp_utc": {
+      "type": "string",
+      "description": "ISO 8601 UTC timestamp of scan start.",
+      "format": "date-time",
+      "examples": ["2026-11-28T00:33:22Z"]
+    },
+
+    "scan_mode": {
+      "type": "string",
+      "description": "Whether this was a normal (0.6 s) or diagnostic (1.5 s) scan.",
+      "enum": ["normal", "diagnostic"]
+    },
+
+    "scan_status": {
+      "type": "object",
+      "description": "Outcome of the scan. The 'outcome' field is the primary discriminator for the entire payload.",
+      "required": ["outcome", "failure_reason", "failure_message"],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": ["success", "failure"],
+          "description": "'success': all measurement sections are non-null. 'failure': ScanFailureException was thrown; measurement sections are null."
+        },
+        "failure_reason": {
+          "type": ["string", "null"],
+          "description": "Machine-readable failure code. null on success.",
+          "enum": [
+            "SILENT_MIC",
+            "NO_REFLECTION",
+            "HARDWARE_INIT_FAILED",
+            "AUDIO_READ_ERROR",
+            "HARDWARE_UNSUPPORTED",
+            "UNKNOWN_ERROR",
+            null
+          ]
+        },
+        "failure_message": {
+          "type": ["string", "null"],
+          "description": "Human-readable failure message from ScanFailureException.message. null on success."
+        }
+      }
+    },
+
+    "device_audio_config": {
+      "type": "object",
+      "description": "Fixed audio hardware configuration for this scan. Always present regardless of outcome.",
+      "required": [
+        "sample_rate_hz",
+        "chirp_frequency_start_hz",
+        "chirp_frequency_end_hz",
+        "chirp_duration_ms",
+        "recording_duration_ms",
+        "aec_available",
+        "aec_was_enabled_before_scan",
+        "aec_disabled_by_app",
+        "agc_available",
+        "agc_was_enabled_before_scan",
+        "agc_disabled_by_app",
+        "ns_available",
+        "ns_was_enabled_before_scan",
+        "ns_disabled_by_app"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "sample_rate_hz": {
+          "type": "integer",
+          "const": 48000,
+          "description": "ADC/DAC sample rate in Hertz. Fixed at 48000 in SonarEngine."
+        },
+        "chirp_frequency_start_hz": {
+          "type": "integer",
+          "const": 18000,
+          "description": "Log-chirp start frequency (F_START). Hz."
+        },
+        "chirp_frequency_end_hz": {
+          "type": "integer",
+          "const": 22000,
+          "description": "Log-chirp end frequency (F_END). Hz."
+        },
+        "chirp_duration_ms": {
+          "type": "integer",
+          "const": 100,
+          "description": "Chirp duration in milliseconds. CHIRP_DURATION_S * 1000."
+        },
+        "recording_duration_ms": {
+          "type": "integer",
+          "enum": [600, 1500],
+          "description": "Total microphone capture duration. 600 ms for normal scans; 1500 ms for diagnostic."
+        },
+        "aec_available": { "type": "boolean", "description": "AcousticEchoCanceler.isAvailable() result." },
+        "aec_was_enabled_before_scan": { "type": "boolean", "description": "Whether AEC was enabled on the AudioRecord session before the app touched it." },
+        "aec_disabled_by_app": { "type": "boolean", "description": "Whether the app successfully set AEC.enabled = false." },
+        "agc_available": { "type": "boolean", "description": "AutomaticGainControl.isAvailable() result." },
+        "agc_was_enabled_before_scan": { "type": "boolean", "description": "Whether AGC was enabled before the scan." },
+        "agc_disabled_by_app": { "type": "boolean", "description": "Whether the app successfully disabled AGC." },
+        "ns_available": { "type": "boolean", "description": "NoiseSuppressor.isAvailable() result." },
+        "ns_was_enabled_before_scan": { "type": "boolean", "description": "Whether NS was enabled before the scan." },
+        "ns_disabled_by_app": { "type": "boolean", "description": "Whether the app successfully disabled NS." }
+      }
+    },
+
+    "signal_quality": {
+      "description": "Raw microphone recording quality metrics. Present on success. Present on SILENT_MIC failure (shows the sub-threshold signal that triggered it). Null on hardware failures.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "mic_peak_amplitude",
+            "mic_rms_amplitude",
+            "clipping_percent",
+            "ir_peak_sample_index",
+            "ir_peak_time_ms",
+            "correlation_peak_amplitude",
+            "peak_is_at_start",
+            "warnings"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mic_peak_amplitude": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 1.0,
+              "description": "max(abs(sample)) across the recording. Normalised to [0, 1] full scale. Below 0.002 triggers SILENT_MIC failure."
+            },
+            "mic_rms_amplitude": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 1.0,
+              "description": "RMS amplitude of the full recording. sqrt(sum(sample^2) / N)."
+            },
+            "clipping_percent": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 100.0,
+              "description": "Percentage of samples at or above abs = 0.999. Above 1.0% triggers a clipping warning."
+            },
+            "ir_peak_sample_index": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Sample index of the matched-filter cross-correlation peak. Includes device round-trip latency."
+            },
+            "ir_peak_time_ms": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "ir_peak_sample_index / 48000 * 1000. Milliseconds. Includes uncompensated device latency."
+            },
+            "correlation_peak_amplitude": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "Absolute peak of the raw (un-normalised) matched-filter output. Indicates detection strength."
+            },
+            "peak_is_at_start": {
+              "type": "boolean",
+              "description": "True when ir_peak_sample_index < 96 (2 ms at 48 kHz). Suggests bleed-through rather than room reflection."
+            },
+            "warnings": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Non-fatal quality warnings. Empty array = no warnings."
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+
+    "dsp_features": {
+      "description": "Physics-based DSP features. Present on success; null on failure.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "rt60_status",
+            "rt60_seconds",
+            "rt60_clipped",
+            "ir_tail_ms",
+            "has_minus_5db_crossing",
+            "has_minus_25db_crossing",
+            "max_decay_db"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rt60_status": {
+              "type": "string",
+              "enum": ["reliable", "insufficient_decay", "recording_too_short", "invalid_signal"],
+              "description": "Outcome of the Schroeder T20 RT60 calculation."
+            },
+            "rt60_seconds": {
+              "type": ["number", "null"],
+              "minimum": 0.0,
+              "description": "RT60 in seconds. Non-null only when rt60_status = 'reliable'. Computed as (time for 20 dB energy drop) * 3."
+            },
+            "rt60_clipped": {
+              "type": "boolean",
+              "description": "True when the -25 dB crossing was within 20 ms of the recording tail. The real RT60 may be longer."
+            },
+            "ir_tail_ms": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "Available tail duration after IR peak in milliseconds. Minimum 100 ms required for a T20 measurement."
+            },
+            "has_minus_5db_crossing": {
+              "type": "boolean",
+              "description": "Whether the Schroeder backward-integral energy decay crossed -5 dB within the valid tail."
+            },
+            "has_minus_25db_crossing": {
+              "type": "boolean",
+              "description": "Whether the decay crossed -25 dB. Required for a reliable RT60."
+            },
+            "max_decay_db": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "Maximum decay achieved in the energy curve (absolute dB). Below 20 dB = insufficient_decay."
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+
+    "acoustic_characteristics": {
+      "description": "Human-readable room characterisation. Derived purely from RT60. Present on success; null on failure.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["room_type_label", "rt60_seconds", "rt60_status_text"],
+          "additionalProperties": false,
+          "properties": {
+            "room_type_label": {
+              "type": "string",
+              "enum": [
+                "Small Damped Room (Office / Closet)",
+                "Medium Standard Room (Bedroom)",
+                "Large Echoey Space (Hallway / Tile)",
+                "Vast Acoustic Environment (Hall / Cave)",
+                "Uncertain Environment (Scan Rejected)"
+              ],
+              "description": "Rule-based label derived from rt60_seconds ranges."
+            },
+            "rt60_seconds": {
+              "type": ["number", "null"],
+              "minimum": 0.0,
+              "description": "Convenience copy of dsp_features.rt60_seconds."
+            },
+            "rt60_status_text": {
+              "type": "string",
+              "description": "Human-readable RT60 status string as shown in the app UI."
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+
+    "ml_estimates": {
+      "description": "EXPERIMENTAL neural-network estimates. All values are unvalidated. Present on success; null on failure.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "dims_plausible",
+            "width_m",
+            "length_m",
+            "height_m",
+            "volume_m3",
+            "dominant_material",
+            "material_confidence",
+            "experimental_disclaimer"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "dims_plausible": {
+              "type": "boolean",
+              "description": "True when all three dimensions are in [0.5, 50.0] metres. False does not suppress values."
+            },
+            "width_m": {
+              "type": "number",
+              "description": "ONNX regression output[0][0]. Metres. Raw model output — may be physically implausible."
+            },
+            "length_m": {
+              "type": "number",
+              "description": "ONNX regression output[0][1]. Metres. Raw model output."
+            },
+            "height_m": {
+              "type": "number",
+              "description": "ONNX regression output[0][2]. Metres. Raw model output."
+            },
+            "volume_m3": {
+              "type": "number",
+              "description": "width_m * length_m * height_m. Derived. Not independently measured."
+            },
+            "dominant_material": {
+              "type": "string",
+              "enum": ["Concrete", "Drywall", "Wood", "Carpet", "Glass"],
+              "description": "ONNX 5-class material classification argmax. Experimental."
+            },
+            "material_confidence": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 1.0,
+              "description": "Softmax probability of dominant_material. 0.2 = random guess level for 5 classes. Values below 0.4 indicate high uncertainty."
+            },
+            "experimental_disclaimer": {
+              "type": "string",
+              "const": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions.",
+              "description": "Fixed disclaimer string. Must be preserved verbatim."
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+
+    "game_profile": {
+      "description": "Game-engine-ready acoustic parameters. Source: GameAcousticApi.translateMetricsToGameProfile(). Present on success; null on failure.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "environment_tier",
+            "reverb_time_sec",
+            "suggested_map_scale",
+            "suggested_audio_reverb_level",
+            "is_reliable"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "environment_tier": {
+              "type": "string",
+              "enum": ["TIGHT_CORRIDOR", "STANDARD_ROOM", "LARGE_HALL", "VAST_CAVERN", "UNKNOWN"],
+              "description": "Coarse environment classification from RT60. UNKNOWN is the safe fallback when is_reliable = false."
+            },
+            "reverb_time_sec": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "RT60 in seconds. 0.0 when not reliable. Used by game audio middleware as a reverb tail parameter."
+            },
+            "suggested_map_scale": {
+              "type": "number",
+              "enum": [0.75, 1.0, 1.5, 2.5],
+              "description": "Suggested game-map scale multiplier relative to 1.0x baseline."
+            },
+            "suggested_audio_reverb_level": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 1.0,
+              "description": "clamp(rt60_seconds / 2.0, 0.0, 1.0). Wet/dry reverb mix for the game audio engine."
+            },
+            "is_reliable": {
+              "type": "boolean",
+              "description": "True only when mic_peak_amplitude > 0.005 AND rt60_status = 'reliable'. When false, use default game acoustic parameters."
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+
+    "debug": {
+      "description": "Optional debug metadata. May be omitted in production builds. Godot consumer must not depend on this section.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "impulse_response_trimmed_length_samples": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Length of the trimmed IR array (from peak to validWindowLength)."
+            },
+            "valid_window_length_samples": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "matchedFilter.validFullWindowLength = echo.size - ref.size + 1."
+            },
+            "onnx_model_size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Size of sonar_model.onnx as loaded from assets."
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    }
+
+  },
+
+  "if": {
+    "properties": { "scan_status": { "properties": { "outcome": { "const": "success" } } } }
+  },
+  "then": {
+    "required": [
+      "signal_quality",
+      "dsp_features",
+      "acoustic_characteristics",
+      "ml_estimates",
+      "game_profile"
+    ]
+  }
+}
