@@ -1,0 +1,125 @@
+{
+  "_description": "Placeholder material definitions for MicroSonarGame. Separate from ResourceSpawner logic so new materials can be added here without code changes.",
+  "materials": [
+    {
+      "id": "stone_shard",
+      "name": "Stone Shard",
+      "description": "Common chipped masonry found throughout most chambers.",
+      "icon": "res://assets/materials/crafting/Stone.png",
+      "base_weight": 2.0,
+      "min_quantity": 1,
+      "max_quantity": 3,
+      "profile_weights": {
+        "REFLECTIVE": 1.2,
+        "DAMPENED": 1.0,
+        "OPEN_WEAK": 1.0,
+        "UNCERTAIN": 1.4
+      }
+    },
+    {
+      "id": "iron_ore",
+      "name": "Iron Ore",
+      "description": "Raw metallic ore common across varied dungeon layouts.",
+      "icon": "res://assets/materials/crafting/Ore_Iron.png",
+      "base_weight": 1.5,
+      "min_quantity": 1,
+      "max_quantity": 2,
+      "profile_weights": {
+        "REFLECTIVE": 1.0,
+        "DAMPENED": 0.9,
+        "OPEN_WEAK": 1.3,
+        "UNCERTAIN": 1.2
+      }
+    },
+    {
+      "id": "echo_quartz",
+      "name": "Echo Quartz",
+      "description": "Resonant crystalline fragment that appears more often in Reflective environments.",
+      "icon": "res://assets/materials/crafting/Gem_Amethyst.png",
+      "base_weight": 1.0,
+      "min_quantity": 1,
+      "max_quantity": 2,
+      "profile_weights": {
+        "REFLECTIVE": 3.5,
+        "DAMPENED": 0.25,
+        "OPEN_WEAK": 0.8,
+        "UNCERTAIN": 0.6
+      }
+    },
+    {
+      "id": "glass_shard",
+      "name": "Glass Shard",
+      "description": "Smooth reflective pane fragment common in Reflective chambers.",
+      "icon": "res://assets/materials/crafting/Glass_Pane.png",
+      "base_weight": 1.0,
+      "min_quantity": 1,
+      "max_quantity": 2,
+      "profile_weights": {
+        "REFLECTIVE": 2.6,
+        "DAMPENED": 0.3,
+        "OPEN_WEAK": 0.7,
+        "UNCERTAIN": 0.6
+      }
+    },
+    {
+      "id": "damp_moss",
+      "name": "Damp Fiber",
+      "description": "Soft fibrous growth that thrives in Dampened environments.",
+      "icon": "res://assets/materials/crafting/Plant_Fiber.png",
+      "base_weight": 1.0,
+      "min_quantity": 1,
+      "max_quantity": 3,
+      "profile_weights": {
+        "REFLECTIVE": 0.25,
+        "DAMPENED": 3.4,
+        "OPEN_WEAK": 0.6,
+        "UNCERTAIN": 0.7
+      }
+    },
+    {
+      "id": "timber_scrap",
+      "name": "Timber Scrap",
+      "description": "Weathered wood pieces commonly found in Dampened rooms.",
+      "icon": "res://assets/materials/crafting/Wood_Log.png",
+      "base_weight": 1.0,
+      "min_quantity": 1,
+      "max_quantity": 2,
+      "profile_weights": {
+        "REFLECTIVE": 0.4,
+        "DAMPENED": 2.6,
+        "OPEN_WEAK": 0.8,
+        "UNCERTAIN": 0.8
+      }
+    },
+    {
+      "id": "copper_ore",
+      "name": "Copper Ore",
+      "description": "Conductive ore fragments frequently uncovered in Open / Weak-response layouts.",
+      "icon": "res://assets/materials/crafting/Ore_Copper.png",
+      "base_weight": 1.0,
+      "min_quantity": 1,
+      "max_quantity": 2,
+      "profile_weights": {
+        "REFLECTIVE": 0.6,
+        "DAMPENED": 0.5,
+        "OPEN_WEAK": 3.2,
+        "UNCERTAIN": 0.7
+      }
+    },
+    {
+      "id": "amber_resin",
+      "name": "Amber Resin",
+      "description": "Translucent resin deposit often found in Open / Weak-response corridors.",
+      "icon": "res://assets/materials/crafting/Tree_Resin.png",
+      "base_weight": 0.9,
+      "min_quantity": 1,
+      "max_quantity": 2,
+      "profile_weights": {
+        "REFLECTIVE": 0.5,
+        "DAMPENED": 1.2,
+        "OPEN_WEAK": 2.5,
+        "UNCERTAIN": 0.7
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# Godot 4 generated files
+.godot/
+export_presets.cfg
+
+# Android build artefacts
+android/build/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db

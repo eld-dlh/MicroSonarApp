@@ -1,0 +1,65 @@
+{
+  "_description": "Continuous linear storyline and objective sequence for MicroSonarGame.",
+  "stages": [
+    {
+      "stage_id": "step_1_gather_stone",
+      "title": "First Echo",
+      "story_text": "Your scanner picks up faint structural echoes. Gather raw stone to calibrate your pack.",
+      "objective": {
+        "id": "obj_gather_stone",
+        "type": "collect_material",
+        "target_id": "stone_shard",
+        "required_quantity": 2,
+        "description": "Collect 2 Stone Shards"
+      }
+    },
+    {
+      "stage_id": "step_2_craft_prism",
+      "title": "Focusing the Signal",
+      "story_text": "The chambers hum with trapped sound. Craft and submit a Resonance Prism.",
+      "objective": {
+        "id": "obj_craft_prism",
+        "type": "submit_crafted",
+        "target_id": "resonance_prism",
+        "required_quantity": 1,
+        "description": "Craft & Submit 1 Resonance Prism"
+      }
+    },
+    {
+      "stage_id": "step_3_craft_charm",
+      "title": "Muffling the Static",
+      "story_text": "Dampened corridors distort the return pulse. Craft and submit an Insulated Charm.",
+      "objective": {
+        "id": "obj_craft_charm",
+        "type": "submit_crafted",
+        "target_id": "insulated_charm",
+        "required_quantity": 1,
+        "description": "Craft & Submit 1 Insulated Charm"
+      }
+    },
+    {
+      "stage_id": "step_4_craft_beacon",
+      "title": "Deep Relay",
+      "story_text": "You are close to the source. Craft and submit an Echo Beacon.",
+      "objective": {
+        "id": "obj_craft_beacon",
+        "type": "submit_crafted",
+        "target_id": "echo_beacon",
+        "required_quantity": 1,
+        "description": "Craft & Submit 1 Echo Beacon"
+      }
+    },
+    {
+      "stage_id": "step_5_craft_core",
+      "title": "The Harmonic Core",
+      "story_text": "Assemble and submit a Harmonic Core to stabilize the final chamber.",
+      "objective": {
+        "id": "obj_craft_core",
+        "type": "submit_crafted",
+        "target_id": "harmonic_core",
+        "required_quantity": 1,
+        "description": "Craft & Submit 1 Harmonic Core"
+      }
+    }
+  ]
+}

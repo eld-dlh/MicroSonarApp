@@ -1,0 +1,167 @@
+; Dungeon scene — hosts TileMapLayer nodes, DungeonGenerator, DungeonRenderer, ExitPortal, and Player.
+; Script: scripts/dungeon/DungeonScene.gd
+[gd_scene load_steps=6 format=3 uid="uid://dungeon"]
+
+[ext_resource type="Script" path="res://scripts/dungeon/DungeonScene.gd" id="1_dungeonscene"]
+[ext_resource type="Script" path="res://scripts/dungeon/DungeonGenerator.gd" id="2_dungeongen"]
+[ext_resource type="Script" path="res://scripts/dungeon/DungeonRenderer.gd" id="3_dungeonrend"]
+[ext_resource type="TileSet" path="res://resources/dungeon_tileset.tres" id="4_tileset"]
+[ext_resource type="Script" path="res://scripts/resources/ResourceSpawner.gd" id="5_resspawner"]
+[ext_resource type="PackedScene" path="res://scenes/UI/CraftingPanel.tscn" id="6_craftingpanel"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
+size = Vector2(12, 12)
+
+[node name="Dungeon" type="Node2D"]
+script = ExtResource("1_dungeonscene")
+
+[node name="FloorLayer" type="TileMapLayer" parent="."]
+tile_set = ExtResource("4_tileset")
+
+[node name="WallLayer" type="TileMapLayer" parent="."]
+tile_set = ExtResource("4_tileset")
+
+[node name="DecorationLayer" type="TileMapLayer" parent="."]
+tile_set = ExtResource("4_tileset")
+
+[node name="DungeonRenderer" type="Node" parent="." node_paths=PackedStringArray("floor_layer", "wall_layer", "decoration_layer")]
+script = ExtResource("3_dungeonrend")
+floor_layer = NodePath("../FloorLayer")
+wall_layer = NodePath("../WallLayer")
+decoration_layer = NodePath("../DecorationLayer")
+
+[node name="DungeonGenerator" type="Node" parent="." node_paths=PackedStringArray("renderer")]
+script = ExtResource("2_dungeongen")
+renderer = NodePath("../DungeonRenderer")
+
+[node name="ResourceSpawner" type="Node" parent="."]
+script = ExtResource("5_resspawner")
+
+[node name="Resources" type="Node2D" parent="."]
+
+[node name="ExitPortal" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ExitPortal"]
+shape = SubResource("RectangleShape2D_exit")
+
+[node name="ExitLabel" type="Label" parent="ExitPortal"]
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = -6.0
+text = "EXIT"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 8
+
+[node name="Entities" type="Node2D" parent="."]
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="HUDLabel" type="Label" parent="UI"]
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 560.0
+offset_bottom = 40.0
+text = "Dungeon"
+theme_override_font_sizes/font_size = 18
+
+[node name="DebugPanel" type="PanelContainer" parent="UI"]
+offset_left = 10.0
+offset_top = 52.0
+offset_right = 440.0
+offset_bottom = 220.0
+
+[node name="DebugLabel" type="Label" parent="UI/DebugPanel"]
+layout_mode = 2
+text = "Debug"
+theme_override_font_sizes/font_size = 14
+
+[node name="ObjectivePanel" type="PanelContainer" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -360.0
+offset_top = 60.0
+offset_right = -10.0
+offset_bottom = 220.0
+
+[node name="VBox" type="VBoxContainer" parent="UI/ObjectivePanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StoryTitleLabel" type="Label" parent="UI/ObjectivePanel/VBox"]
+layout_mode = 2
+text = "Story"
+theme_override_font_sizes/font_size = 16
+
+[node name="StoryTextLabel" type="Label" parent="UI/ObjectivePanel/VBox"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 13
+
+[node name="ObjectiveLabel" type="Label" parent="UI/ObjectivePanel/VBox"]
+layout_mode = 2
+text = "Objective: —"
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 14
+
+[node name="SubmitObjectiveButton" type="Button" parent="UI/ObjectivePanel/VBox"]
+layout_mode = 2
+disabled = true
+text = "Complete Objective"
+
+[node name="InventoryLabel" type="Label" parent="UI"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -44.0
+offset_right = 900.0
+offset_bottom = -10.0
+text = "Inventory: (empty) — walk near a resource and press [E]"
+theme_override_font_sizes/font_size = 15
+
+[node name="DebugButton" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -500.0
+offset_top = 10.0
+offset_right = -390.0
+offset_bottom = 50.0
+text = "Debug (F3)"
+
+[node name="CraftButton" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 10.0
+offset_right = -270.0
+offset_bottom = 50.0
+text = "Craft (C)"
+
+[node name="CraftingPanel" parent="UI" instance=ExtResource("6_craftingpanel")]
+
+[node name="RegenerateButton" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 10.0
+offset_right = -130.0
+offset_bottom = 50.0
+text = "New Seed (R)"
+
+[node name="PauseButton" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -120.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = 50.0
+text = "Pause"

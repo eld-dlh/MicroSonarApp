@@ -1,0 +1,46 @@
+{
+  "_description": "Configurable crafting recipes for MicroSonarGame (4 placeholder craftable objects). New recipes can be added here without modifying CraftingManager.",
+  "recipes": [
+    {
+      "object_id": "resonance_prism",
+      "name": "Resonance Prism",
+      "description": "Placeholder crafted object combining reflective quartz and glass.",
+      "ingredients": {
+        "echo_quartz": 2,
+        "glass_shard": 1
+      },
+      "result_quantity": 1
+    },
+    {
+      "object_id": "insulated_charm",
+      "name": "Insulated Charm",
+      "description": "Placeholder crafted object bound from damp fiber and copper ore.",
+      "ingredients": {
+        "damp_moss": 2,
+        "copper_ore": 1
+      },
+      "result_quantity": 1
+    },
+    {
+      "object_id": "echo_beacon",
+      "name": "Echo Beacon",
+      "description": "Placeholder crafted relay built from iron ore and amber resin.",
+      "ingredients": {
+        "iron_ore": 2,
+        "amber_resin": 1
+      },
+      "result_quantity": 1
+    },
+    {
+      "object_id": "harmonic_core",
+      "name": "Harmonic Core",
+      "description": "Placeholder crafted core combining stone, quartz, and copper.",
+      "ingredients": {
+        "stone_shard": 3,
+        "echo_quartz": 1,
+        "copper_ore": 1
+      },
+      "result_quantity": 1
+    }
+  ]
+}

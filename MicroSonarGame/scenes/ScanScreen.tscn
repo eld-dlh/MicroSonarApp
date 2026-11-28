@@ -1,0 +1,95 @@
+; Scan Screen — mock scan flow with profile picker.
+; In production this will trigger the Android acoustic engine.
+; Script: scripts/ui/ScanScreenUI.gd
+[gd_scene load_steps=2 format=3 uid="uid://scan_screen"]
+
+[ext_resource type="Script" path="res://scripts/ui/ScanScreenUI.gd" id="1_scanscreenui"]
+
+[node name="ScanScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_scanscreenui")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.05, 0.05, 0.1, 1)
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -350.0
+offset_right = 300.0
+offset_bottom = 350.0
+alignment = 0
+theme_override_constants/separation = 20
+
+[node name="TitleLabel" type="Label" parent="VBox"]
+layout_mode = 2
+text = "Room Scan"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 36
+
+[node name="InstructionLabel" type="Label" parent="VBox"]
+layout_mode = 2
+text = "Select a mock acoustic profile to simulate a room scan."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ProfileLabel" type="Label" parent="VBox"]
+layout_mode = 2
+text = "Mock Profile:"
+
+[node name="ProfileOptionButton" type="OptionButton" parent="VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 50)
+name = "ProfileOptionButton"
+
+[node name="StatusLabel" type="Label" parent="VBox"]
+layout_mode = 2
+name = "StatusLabel"
+text = "No scan performed."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ResultPanel" type="PanelContainer" parent="VBox"]
+layout_mode = 2
+name = "ResultPanel"
+visible = false
+
+[node name="ResultLabel" type="Label" parent="VBox/ResultPanel"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+
+[node name="ButtonRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 20
+
+[node name="ScanButton" type="Button" parent="VBox/ButtonRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 60)
+text = "Run Mock Scan"
+
+[node name="StartDungeonButton" type="Button" parent="VBox/ButtonRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 60)
+text = "Enter Dungeon"
+name = "StartDungeonButton"
+disabled = true
+
+[node name="BackButton" type="Button" parent="VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 50)
+text = "← Back to Menu"
+name = "BackButton"

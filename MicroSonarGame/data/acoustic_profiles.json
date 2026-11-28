@@ -1,0 +1,470 @@
+{
+  "_description": "Mock acoustic profiles for MicroSonarGame development. Each entry is a valid MicroSonarApp contract v1.0.0 payload. Keys match the profile identifiers used by MockAcousticProvider.get_profile().",
+  "profiles": {
+
+    "tight_corridor": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_000001",
+      "timestamp_utc": "2026-11-28T00:00:01Z",
+      "scan_mode": "normal",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 600,
+        "aec_available": true, "aec_was_enabled_before_scan": true, "aec_disabled_by_app": true,
+        "agc_available": true, "agc_was_enabled_before_scan": false, "agc_disabled_by_app": false,
+        "ns_available": true, "ns_was_enabled_before_scan": true, "ns_disabled_by_app": true
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.411, "mic_rms_amplitude": 0.062,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 1920, "ir_peak_time_ms": 40.0,
+        "correlation_peak_amplitude": 188.4,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": {
+        "rt60_status": "reliable", "rt60_seconds": 0.18,
+        "rt60_clipped": false, "ir_tail_ms": 480.0,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": true, "max_decay_db": 31.2
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Small Damped Room (Office / Closet)",
+        "rt60_seconds": 0.18, "rt60_status_text": "0.18 s"
+      },
+      "ml_estimates": {
+        "dims_plausible": true,
+        "width_m": 1.8, "length_m": 3.2, "height_m": 2.4, "volume_m3": 13.824,
+        "dominant_material": "Concrete", "material_confidence": 0.68,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "TIGHT_CORRIDOR",
+        "reverb_time_sec": 0.18, "suggested_map_scale": 0.75,
+        "suggested_audio_reverb_level": 0.09, "is_reliable": true
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 23041,
+        "valid_window_length_samples": 24001,
+        "onnx_model_size_bytes": 180210
+      }
+    },
+
+    "standard_room": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_083914",
+      "timestamp_utc": "2026-11-28T03:09:14Z",
+      "scan_mode": "normal",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 600,
+        "aec_available": true, "aec_was_enabled_before_scan": true, "aec_disabled_by_app": true,
+        "agc_available": true, "agc_was_enabled_before_scan": false, "agc_disabled_by_app": false,
+        "ns_available": true, "ns_was_enabled_before_scan": true, "ns_disabled_by_app": true
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.3124, "mic_rms_amplitude": 0.0471,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 2880, "ir_peak_time_ms": 60.0,
+        "correlation_peak_amplitude": 142.73,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": {
+        "rt60_status": "reliable", "rt60_seconds": 0.42,
+        "rt60_clipped": false, "ir_tail_ms": 475.0,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": true, "max_decay_db": 34.7
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Medium Standard Room (Bedroom)",
+        "rt60_seconds": 0.42, "rt60_status_text": "0.42 s"
+      },
+      "ml_estimates": {
+        "dims_plausible": true,
+        "width_m": 3.21, "length_m": 4.87, "height_m": 2.54, "volume_m3": 39.74,
+        "dominant_material": "Drywall", "material_confidence": 0.72,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "STANDARD_ROOM",
+        "reverb_time_sec": 0.42, "suggested_map_scale": 1.0,
+        "suggested_audio_reverb_level": 0.21, "is_reliable": true
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 22801,
+        "valid_window_length_samples": 24001,
+        "onnx_model_size_bytes": 180210
+      }
+    },
+
+    "large_hall": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_000003",
+      "timestamp_utc": "2026-11-28T00:00:03Z",
+      "scan_mode": "diagnostic",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 1500,
+        "aec_available": true, "aec_was_enabled_before_scan": true, "aec_disabled_by_app": true,
+        "agc_available": true, "agc_was_enabled_before_scan": true, "agc_disabled_by_app": true,
+        "ns_available": true, "ns_was_enabled_before_scan": false, "ns_disabled_by_app": false
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.274, "mic_rms_amplitude": 0.038,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 3840, "ir_peak_time_ms": 80.0,
+        "correlation_peak_amplitude": 112.9,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": {
+        "rt60_status": "reliable", "rt60_seconds": 0.95,
+        "rt60_clipped": false, "ir_tail_ms": 1360.0,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": true, "max_decay_db": 38.1
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Large Echoey Space (Hallway / Tile)",
+        "rt60_seconds": 0.95, "rt60_status_text": "0.95 s"
+      },
+      "ml_estimates": {
+        "dims_plausible": true,
+        "width_m": 8.4, "length_m": 18.2, "height_m": 4.1, "volume_m3": 627.912,
+        "dominant_material": "Concrete", "material_confidence": 0.59,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "LARGE_HALL",
+        "reverb_time_sec": 0.95, "suggested_map_scale": 1.5,
+        "suggested_audio_reverb_level": 0.475, "is_reliable": true
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 65281,
+        "valid_window_length_samples": 72001,
+        "onnx_model_size_bytes": 180210
+      }
+    },
+
+    "vast_cavern": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_132248",
+      "timestamp_utc": "2026-11-28T07:52:48Z",
+      "scan_mode": "diagnostic",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 1500,
+        "aec_available": true, "aec_was_enabled_before_scan": true, "aec_disabled_by_app": true,
+        "agc_available": true, "agc_was_enabled_before_scan": true, "agc_disabled_by_app": true,
+        "ns_available": true, "ns_was_enabled_before_scan": true, "ns_disabled_by_app": true
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.391, "mic_rms_amplitude": 0.051,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 4800, "ir_peak_time_ms": 100.0,
+        "correlation_peak_amplitude": 97.3,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": {
+        "rt60_status": "reliable", "rt60_seconds": 1.31,
+        "rt60_clipped": false, "ir_tail_ms": 1348.0,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": true, "max_decay_db": 29.7
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Vast Acoustic Environment (Hall / Cave)",
+        "rt60_seconds": 1.31, "rt60_status_text": "1.31 s"
+      },
+      "ml_estimates": {
+        "dims_plausible": true,
+        "width_m": 14.2, "length_m": 22.7, "height_m": 8.3, "volume_m3": 2675.602,
+        "dominant_material": "Concrete", "material_confidence": 0.51,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "VAST_CAVERN",
+        "reverb_time_sec": 1.31, "suggested_map_scale": 2.5,
+        "suggested_audio_reverb_level": 0.655, "is_reliable": true
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 64801,
+        "valid_window_length_samples": 72001,
+        "onnx_model_size_bytes": 180210
+      }
+    },
+
+    "failed_scan": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_102031",
+      "timestamp_utc": "2026-11-28T04:50:31Z",
+      "scan_mode": "normal",
+      "scan_status": {
+        "outcome": "failure",
+        "failure_reason": "SILENT_MIC",
+        "failure_message": "Microphone signal is silent (peak=0.0008 < threshold 0.002). Check microphone permission, volume, and that the device speaker is not blocked."
+      },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 600,
+        "aec_available": true, "aec_was_enabled_before_scan": true, "aec_disabled_by_app": true,
+        "agc_available": true, "agc_was_enabled_before_scan": false, "agc_disabled_by_app": false,
+        "ns_available": true, "ns_was_enabled_before_scan": false, "ns_disabled_by_app": false
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.0008, "mic_rms_amplitude": 0.0001,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 0, "ir_peak_time_ms": 0.0,
+        "correlation_peak_amplitude": 0.0,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": null,
+      "acoustic_characteristics": null,
+      "ml_estimates": null,
+      "game_profile": null,
+      "debug": null
+    },
+
+    "low_confidence": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_091542",
+      "timestamp_utc": "2026-11-28T03:45:42Z",
+      "scan_mode": "normal",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 600,
+        "aec_available": false, "aec_was_enabled_before_scan": false, "aec_disabled_by_app": false,
+        "agc_available": true, "agc_was_enabled_before_scan": true, "agc_disabled_by_app": true,
+        "ns_available": false, "ns_was_enabled_before_scan": false, "ns_disabled_by_app": false
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.2187, "mic_rms_amplitude": 0.0319,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 3456, "ir_peak_time_ms": 72.0,
+        "correlation_peak_amplitude": 98.41,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": {
+        "rt60_status": "reliable", "rt60_seconds": 0.58,
+        "rt60_clipped": false, "ir_tail_ms": 428.0,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": true, "max_decay_db": 27.3
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Medium Standard Room (Bedroom)",
+        "rt60_seconds": 0.58, "rt60_status_text": "0.58 s"
+      },
+      "ml_estimates": {
+        "dims_plausible": true,
+        "width_m": 4.03, "length_m": 5.11, "height_m": 2.61, "volume_m3": 53.70,
+        "dominant_material": "Wood", "material_confidence": 0.23,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "STANDARD_ROOM",
+        "reverb_time_sec": 0.58, "suggested_map_scale": 1.0,
+        "suggested_audio_reverb_level": 0.29, "is_reliable": true
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 20545,
+        "valid_window_length_samples": 24001,
+        "onnx_model_size_bytes": 180210
+      }
+    },
+
+    "reflective": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_043501",
+      "timestamp_utc": "2026-11-28T04:35:01Z",
+      "scan_mode": "diagnostic",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 1500,
+        "aec_available": true, "aec_was_enabled_before_scan": true, "aec_disabled_by_app": true,
+        "agc_available": true, "agc_was_enabled_before_scan": false, "agc_disabled_by_app": false,
+        "ns_available": true, "ns_was_enabled_before_scan": true, "ns_disabled_by_app": true
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.48, "mic_rms_amplitude": 0.068,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 2400, "ir_peak_time_ms": 50.0,
+        "correlation_peak_amplitude": 195.2,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": {
+        "rt60_status": "reliable", "rt60_seconds": 1.05,
+        "rt60_clipped": false, "ir_tail_ms": 1350.0,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": true, "max_decay_db": 36.4
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Large Echoey Space (Hallway / Tile)",
+        "rt60_seconds": 1.05, "rt60_status_text": "1.05 s"
+      },
+      "ml_estimates": {
+        "dims_plausible": true,
+        "width_m": 4.2, "length_m": 6.8, "height_m": 3.1, "volume_m3": 88.536,
+        "dominant_material": "Concrete", "material_confidence": 0.74,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "LARGE_HALL",
+        "reverb_time_sec": 1.05, "suggested_map_scale": 1.5,
+        "suggested_audio_reverb_level": 0.525, "is_reliable": true
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 64800,
+        "valid_window_length_samples": 72001,
+        "onnx_model_size_bytes": 180210
+      }
+    },
+
+    "dampened": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_043502",
+      "timestamp_utc": "2026-11-28T04:35:02Z",
+      "scan_mode": "normal",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 600,
+        "aec_available": true, "aec_was_enabled_before_scan": true, "aec_disabled_by_app": true,
+        "agc_available": true, "agc_was_enabled_before_scan": false, "agc_disabled_by_app": false,
+        "ns_available": true, "ns_was_enabled_before_scan": true, "ns_disabled_by_app": true
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.36, "mic_rms_amplitude": 0.052,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 2160, "ir_peak_time_ms": 45.0,
+        "correlation_peak_amplitude": 162.8,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": {
+        "rt60_status": "reliable", "rt60_seconds": 0.24,
+        "rt60_clipped": false, "ir_tail_ms": 455.0,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": true, "max_decay_db": 32.5
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Small Damped Room (Office / Closet)",
+        "rt60_seconds": 0.24, "rt60_status_text": "0.24 s"
+      },
+      "ml_estimates": {
+        "dims_plausible": true,
+        "width_m": 2.9, "length_m": 3.4, "height_m": 2.4, "volume_m3": 23.664,
+        "dominant_material": "Carpet", "material_confidence": 0.69,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "STANDARD_ROOM",
+        "reverb_time_sec": 0.24, "suggested_map_scale": 1.0,
+        "suggested_audio_reverb_level": 0.12, "is_reliable": true
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 21840,
+        "valid_window_length_samples": 24001,
+        "onnx_model_size_bytes": 180210
+      }
+    },
+
+    "open_weak": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_043503",
+      "timestamp_utc": "2026-11-28T04:35:03Z",
+      "scan_mode": "normal",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 600,
+        "aec_available": true, "aec_was_enabled_before_scan": false, "aec_disabled_by_app": false,
+        "agc_available": true, "agc_was_enabled_before_scan": false, "agc_disabled_by_app": false,
+        "ns_available": true, "ns_was_enabled_before_scan": false, "ns_disabled_by_app": false
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.055, "mic_rms_amplitude": 0.008,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 2640, "ir_peak_time_ms": 55.0,
+        "correlation_peak_amplitude": 24.5,
+        "peak_is_at_start": false, "warnings": []
+      },
+      "dsp_features": {
+        "rt60_status": "reliable", "rt60_seconds": 0.45,
+        "rt60_clipped": false, "ir_tail_ms": 445.0,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": true, "max_decay_db": 26.8
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Medium Standard Room (Bedroom)",
+        "rt60_seconds": 0.45, "rt60_status_text": "0.45 s"
+      },
+      "ml_estimates": {
+        "dims_plausible": false,
+        "width_m": 3.5, "length_m": 4.1, "height_m": 2.5, "volume_m3": 35.875,
+        "dominant_material": "Drywall", "material_confidence": 0.34,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "STANDARD_ROOM",
+        "reverb_time_sec": 0.45, "suggested_map_scale": 1.0,
+        "suggested_audio_reverb_level": 0.225, "is_reliable": true
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 21360,
+        "valid_window_length_samples": 24001,
+        "onnx_model_size_bytes": 180210
+      }
+    },
+
+    "uncertain": {
+      "contract_version": "1.0.0",
+      "scan_id": "20261128_043504",
+      "timestamp_utc": "2026-11-28T04:35:04Z",
+      "scan_mode": "normal",
+      "scan_status": { "outcome": "success", "failure_reason": null, "failure_message": null },
+      "device_audio_config": {
+        "sample_rate_hz": 48000, "chirp_frequency_start_hz": 18000,
+        "chirp_frequency_end_hz": 22000, "chirp_duration_ms": 100,
+        "recording_duration_ms": 600,
+        "aec_available": true, "aec_was_enabled_before_scan": true, "aec_disabled_by_app": true,
+        "agc_available": true, "agc_was_enabled_before_scan": true, "agc_disabled_by_app": true,
+        "ns_available": true, "ns_was_enabled_before_scan": true, "ns_disabled_by_app": true
+      },
+      "signal_quality": {
+        "mic_peak_amplitude": 0.1793, "mic_rms_amplitude": 0.0238,
+        "clipping_percent": 0.0,
+        "ir_peak_sample_index": 2592, "ir_peak_time_ms": 54.0,
+        "correlation_peak_amplitude": 81.14,
+        "peak_is_at_start": false, "warnings": ["Low decay range"]
+      },
+      "dsp_features": {
+        "rt60_status": "insufficient_decay", "rt60_seconds": null,
+        "rt60_clipped": false, "ir_tail_ms": 487.5,
+        "has_minus_5db_crossing": true, "has_minus_25db_crossing": false, "max_decay_db": 8.3
+      },
+      "acoustic_characteristics": {
+        "room_type_label": "Uncertain Environment (Scan Rejected)",
+        "rt60_seconds": null, "rt60_status_text": "Unreliable (Max Decay: -8.3 dB)"
+      },
+      "ml_estimates": {
+        "dims_plausible": false,
+        "width_m": 2.84, "length_m": 3.52, "height_m": 2.41, "volume_m3": 24.07,
+        "dominant_material": "Drywall", "material_confidence": 0.25,
+        "experimental_disclaimer": "ML dimension and material estimates are experimental. No scientific validation has been performed. Do not use for safety-critical or engineering decisions."
+      },
+      "game_profile": {
+        "environment_tier": "UNKNOWN",
+        "reverb_time_sec": 0.0, "suggested_map_scale": 1.0,
+        "suggested_audio_reverb_level": 0.0, "is_reliable": false
+      },
+      "debug": {
+        "impulse_response_trimmed_length_samples": 23409,
+        "valid_window_length_samples": 24001,
+        "onnx_model_size_bytes": 180210
+      }
+    }
+
+  }
+}
