@@ -1,0 +1,9 @@
+com.microsonar.godotbridge.godot-android-plugin-pngs-0 D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\build\generated\res\pngs\release
+com.microsonar.godotbridge.godot-android-plugin-updated_navigation_xml-1 D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\build\generated\updated_navigation_xml\release
+com.microsonar.godotbridge.godot-android-plugin-mergeReleaseResources-2 D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+com.microsonar.godotbridge.godot-android-plugin-mergeReleaseResources-3 D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+com.microsonar.godotbridge.godot-android-plugin-release-4 D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\build\intermediates\merged_res\release\mergeReleaseResources
+com.microsonar.godotbridge.godot-android-plugin-release-5 D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\build\intermediates\packaged_res\release\packageReleaseResources
+com.microsonar.godotbridge.godot-android-plugin-main-6 D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\res
+com.microsonar.godotbridge.godot-android-plugin-release-7 D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\release\res
+gradleHome-0 C:\Users\Lenovo\.gradle

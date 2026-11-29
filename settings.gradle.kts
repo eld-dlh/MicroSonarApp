@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "MicroSonarApp"
-include(":app")
+include(":app", ":acoustic-core", ":godot-android-plugin")

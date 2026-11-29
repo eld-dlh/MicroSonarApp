@@ -16,6 +16,7 @@ const IDLE_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/W
 const WALK_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_Walk_with_shadow.png"
 const FRAME_SIZE: Vector2i = Vector2i(64, 64)
 const DIR_ROW_NAMES: Array[String] = ["down", "left", "right", "up"]
+const FOOTSTEP_SPACING: float = 27.0
 
 # ---------------------------------------------------------------------------
 # Stats
@@ -27,24 +28,36 @@ var health: int = max_health
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 var _facing: String = "down"
 var _nearby_pickups: Array[Node] = []
+var _footstep_distance: float = 0.0
 
 # ---------------------------------------------------------------------------
 # Lifecycle
 # ---------------------------------------------------------------------------
 func _ready() -> void:
 	health = max_health
+	add_to_group("player")
 	_setup_animations()
 	print("[Player] Spawned — health: %d/%d  speed: %.0f" % [health, max_health, speed])
 
 func _physics_process(_delta: float) -> void:
 	var direction := _read_input()
 	velocity = direction * speed
+	var previous_position: Vector2 = global_position
 	move_and_slide()
+	if direction != Vector2.ZERO:
+		_footstep_distance += previous_position.distance_to(global_position)
+		if _footstep_distance >= FOOTSTEP_SPACING:
+			_footstep_distance = fmod(_footstep_distance, FOOTSTEP_SPACING)
+			var audio := get_node_or_null("/root/AudioManager")
+			if audio != null:
+				audio.play_footstep()
+	else:
+		_footstep_distance = 0.0
 	_update_animation(direction)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E) or event.is_action_pressed("ui_accept"):
-		_interact_nearest_pickup()
+		interact_nearest_pickup()
 
 # ---------------------------------------------------------------------------
 # Resource Interaction
@@ -56,11 +69,11 @@ func register_nearby_pickup(pickup: Node) -> void:
 func unregister_nearby_pickup(pickup: Node) -> void:
 	_nearby_pickups.erase(pickup)
 
-func _interact_nearest_pickup() -> void:
-	# Prune freed pickups
-	_nearby_pickups = _nearby_pickups.filter(func(p): return is_instance_valid(p))
+func interact_nearest_pickup() -> bool:
+	# Prune freed and queued-for-deletion pickups before choosing a target.
+	_nearby_pickups = _nearby_pickups.filter(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion())
 	if _nearby_pickups.is_empty():
-		return
+		return false
 	var nearest: Node = _nearby_pickups[0]
 	var best_dist: float = global_position.distance_squared_to(nearest.global_position)
 	for p in _nearby_pickups:
@@ -69,7 +82,11 @@ func _interact_nearest_pickup() -> void:
 			best_dist = d
 			nearest = p
 	if nearest.has_method("collect"):
-		nearest.collect()
+		var collected: bool = nearest.collect()
+		if collected:
+			_nearby_pickups.erase(nearest)
+		return collected
+	return false
 
 # ---------------------------------------------------------------------------
 # Animations
@@ -127,8 +144,8 @@ func _update_animation(direction: Vector2) -> void:
 # ---------------------------------------------------------------------------
 func _read_input() -> Vector2:
 	var dir := Vector2.ZERO
-	dir.x = Input.get_axis("ui_left", "ui_right")
-	dir.y = Input.get_axis("ui_up", "ui_down")
+	dir.x = Input.get_axis("ui_left", "ui_right") + Input.get_axis("move_left", "move_right")
+	dir.y = Input.get_axis("ui_up", "ui_down") + Input.get_axis("move_up", "move_down")
 	if Input.is_key_pressed(KEY_A):
 		dir.x -= 1.0
 	if Input.is_key_pressed(KEY_D):

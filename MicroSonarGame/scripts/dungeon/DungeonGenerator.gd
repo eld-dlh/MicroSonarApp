@@ -143,15 +143,20 @@ func _carve_room_corners(data: DungeonMapData, shape_var: float) -> void:
 
 func _populate_decorations_and_obstacles(data: DungeonMapData, obstacle_density: float, obstacle_style: String) -> void:
 	var decor_tags: Array[String] = ["crack", "crack", "sack"]
+	var critical_path: Dictionary = _critical_route_cells(data)
 	var decor_prob: float = 0.06
 	if obstacle_style == "organic":
-		decor_tags = ["crack", "sack", "sack"]
+		decor_tags = ["crack", "sack", "crystal"]
 		decor_prob = 0.11
+	elif obstacle_style == "geometric":
+		decor_tags = ["crack", "crack", "crystal"]
 	elif obstacle_style == "sparse":
 		decor_prob = 0.03
 
 	for cell in data.floor_cells:
 		if cell == data.entrance_cell or cell == data.exit_cell:
+			continue
+		if critical_path.has(cell):
 			continue
 		if _rng.randf() < decor_prob:
 			data.decorations[cell] = decor_tags[_rng.randi() % decor_tags.size()]
@@ -176,6 +181,8 @@ func _populate_decorations_and_obstacles(data: DungeonMapData, obstacle_density:
 				for cell in offsets:
 					if not data.floor_cells.has(cell) or room_centers.has(cell):
 						continue
+					if critical_path.has(cell):
+						continue
 					if _manhattan(cell, data.entrance_cell) <= 1 or _manhattan(cell, data.exit_cell) <= 1:
 						continue
 					data.decorations.erase(cell)
@@ -187,6 +194,8 @@ func _populate_decorations_and_obstacles(data: DungeonMapData, obstacle_density:
 					var cell := Vector2i(x, y)
 					if not data.floor_cells.has(cell) or room_centers.has(cell):
 						continue
+					if critical_path.has(cell):
+						continue
 					if _manhattan(cell, data.entrance_cell) <= 1 or _manhattan(cell, data.exit_cell) <= 1:
 						continue
 					if _rng.randf() < obstacle_prob:
@@ -195,3 +204,29 @@ func _populate_decorations_and_obstacles(data: DungeonMapData, obstacle_density:
 
 func _manhattan(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
+
+## Reserve one deterministic entrance-to-exit route for gameplay-critical cells.
+## Visual-only floor cracks may still be drawn there, but solid props are not.
+func _critical_route_cells(data: DungeonMapData) -> Dictionary:
+	var route: Dictionary = {}
+	var distances: Dictionary = data.find_reachable_cells(data.entrance_cell)
+	var targets: Array[Vector2i] = [data.exit_cell]
+	for room in data.rooms:
+		targets.append(room.get_center())
+	for target in targets:
+		if not distances.has(target):
+			continue
+		var current: Vector2i = target
+		route[current] = true
+		while current != data.entrance_cell:
+			var next_cell := current
+			for dir in [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]:
+				var candidate: Vector2i = current + dir
+				if distances.has(candidate) and int(distances[candidate]) == int(distances[current]) - 1:
+					next_cell = candidate
+					break
+			if next_cell == current:
+				break
+			current = next_cell
+			route[current] = true
+	return route

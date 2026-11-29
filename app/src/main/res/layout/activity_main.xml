@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:padding="24dp"
+    android:fillViewport="true"
     android:background="#121212">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="24dp">
 
     <TextView
         android:layout_width="wrap_content"
@@ -22,6 +27,50 @@
         android:textSize="14sp"
         android:textColor="#888888"
         android:layout_marginBottom="32dp" />
+
+    <EditText
+        android:id="@+id/etDeviceAlias"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:hint="Anonymous device alias (e.g. D1)"
+        android:textColorHint="#888888"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:singleLine="true"
+        android:inputType="textNoSuggestions"
+        android:backgroundTint="#00E5FF" />
+
+    <EditText
+        android:id="@+id/etEnvironmentAlias"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:hint="Environment alias (e.g. E1)"
+        android:textColorHint="#888888"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:singleLine="true"
+        android:inputType="textNoSuggestions"
+        android:backgroundTint="#00E5FF" />
+
+    <EditText
+        android:id="@+id/etConditionAlias"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:hint="Condition (e.g. fixed_1m_0deg)"
+        android:textColorHint="#888888"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:singleLine="true"
+        android:inputType="textNoSuggestions"
+        android:backgroundTint="#00E5FF" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Use anonymous labels only. Do not enter names or locations."
+        android:textSize="12sp"
+        android:textColor="#888888"
+        android:layout_marginBottom="12dp" />
 
     <com.github.mikephil.charting.charts.LineChart
         android:id="@+id/waveformChart"
@@ -118,4 +167,16 @@
         android:textColor="#000000"
         android:layout_marginTop="16dp" />
 
-</LinearLayout>
+    <Button
+        android:id="@+id/btnExportDiagnostics"
+        android:layout_width="220dp"
+        android:layout_height="56dp"
+        android:text="EXPORT VALIDATION JSON"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:backgroundTint="#80CBC4"
+        android:textColor="#000000"
+        android:layout_marginTop="12dp" />
+
+    </LinearLayout>
+</ScrollView>

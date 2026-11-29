@@ -1,0 +1,9 @@
+com.example.microsonarapp.core.acoustic-core-pngs-0 D:\5th Sem - PBL\git\MicroSonarApp\acoustic-core\build\generated\res\pngs\release
+com.example.microsonarapp.core.acoustic-core-updated_navigation_xml-1 D:\5th Sem - PBL\git\MicroSonarApp\acoustic-core\build\generated\updated_navigation_xml\release
+com.example.microsonarapp.core.acoustic-core-mergeReleaseResources-2 D:\5th Sem - PBL\git\MicroSonarApp\acoustic-core\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+com.example.microsonarapp.core.acoustic-core-mergeReleaseResources-3 D:\5th Sem - PBL\git\MicroSonarApp\acoustic-core\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+com.example.microsonarapp.core.acoustic-core-release-4 D:\5th Sem - PBL\git\MicroSonarApp\acoustic-core\build\intermediates\merged_res\release\mergeReleaseResources
+com.example.microsonarapp.core.acoustic-core-release-5 D:\5th Sem - PBL\git\MicroSonarApp\acoustic-core\build\intermediates\packaged_res\release\packageReleaseResources
+com.example.microsonarapp.core.acoustic-core-main-6 D:\5th Sem - PBL\git\MicroSonarApp\acoustic-core\src\main\res
+com.example.microsonarapp.core.acoustic-core-release-7 D:\5th Sem - PBL\git\MicroSonarApp\acoustic-core\src\release\res
+gradleHome-0 C:\Users\Lenovo\.gradle

@@ -47,6 +47,9 @@ func plan_spawns(map_data: DungeonMapData, profile: DungeonProfile, rng: RandomN
 				var cell := Vector2i(x, y)
 				if used_cells.has(cell):
 					continue
+				# Keep solid and walkable set dressing visually separate from pickups.
+				if map_data.decorations.has(cell):
+					continue
 				if map_data.is_walkable(cell) and reachable.has(cell):
 					candidates.append(cell)
 
@@ -81,6 +84,7 @@ func spawn_for_dungeon(map_data: DungeonMapData, profile: DungeonProfile, contai
 		return spawned
 
 	for child in container_parent.get_children():
+		container_parent.remove_child(child)
 		child.queue_free()
 
 	var rng := RandomNumberGenerator.new()

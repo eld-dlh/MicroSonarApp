@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "com.example.microsonarapp"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.example.microsonarapp"
@@ -34,6 +34,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":acoustic-core"))
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
@@ -47,14 +48,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-    // ONNX Runtime Mobile for on-device inference
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.17.0")
-    // Google Oboe for ultra low-latency audio capture and chirp emission
-    implementation("com.google.oboe:oboe:1.9.0")
-    
     // MPAndroidChart for Waveform Visualization
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
     
-    // JTransforms for proper FFT calculation
-    implementation("com.github.wendykierp:JTransforms:3.1")
 }

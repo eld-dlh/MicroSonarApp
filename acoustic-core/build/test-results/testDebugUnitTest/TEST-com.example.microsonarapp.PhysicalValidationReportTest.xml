@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.microsonarapp.PhysicalValidationReportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-11-29T15:58:02.818Z" hostname="DESKTOP-5L58IP3" time="1.054">
+  <properties/>
+  <testcase name="unreliable decay remains a successful scan with uncertain game interpretation" classname="com.example.microsonarapp.PhysicalValidationReportTest" time="0.504"/>
+  <testcase name="success record captures configuration quality decay and game confidence" classname="com.example.microsonarapp.PhysicalValidationReportTest" time="0.04"/>
+  <testcase name="nonfinite and unavailable measurements serialize as JSON null" classname="com.example.microsonarapp.PhysicalValidationReportTest" time="0.05"/>
+  <testcase name="failure record retains partial signal and reason without inventing decay" classname="com.example.microsonarapp.PhysicalValidationReportTest" time="0.458"/>
+  <testcase name="gameplay category diagnostics mirror existing provisional thresholds" classname="com.example.microsonarapp.PhysicalValidationReportTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

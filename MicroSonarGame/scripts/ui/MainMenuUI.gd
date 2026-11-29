@@ -14,6 +14,9 @@ func _on_quick_play_pressed() -> void:
 	# Use default mock profile and go straight to dungeon
 	AcousticManager.run_mock_scan("standard_room")
 	var data: AcousticData = AcousticManager.get_current_data()
+	if data == null:
+		push_error("[MainMenuUI] The explicit quick-play mock profile could not be loaded.")
+		return
 	var profile := DungeonProfile.from_acoustic_data(data)
 	GameManager.start_dungeon({"profile": profile})
 

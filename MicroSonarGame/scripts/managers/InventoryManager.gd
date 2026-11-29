@@ -55,7 +55,7 @@ func get_quantity(item_id: String) -> int:
 # ---------------------------------------------------------------------------
 
 func add_crafted_item(object_id: String, quantity: int = 1) -> void:
-	if quantity <= 0:
+	if object_id.is_empty() or quantity <= 0:
 		return
 	crafted_items[object_id] = int(crafted_items.get(object_id, 0)) + quantity
 	crafted_item_added.emit(object_id, quantity)
@@ -79,6 +79,33 @@ func has_crafted_item(object_id: String, quantity: int = 1) -> bool:
 
 func get_crafted_quantity(object_id: String) -> int:
 	return int(crafted_items.get(object_id, 0))
+
+## Validate and apply a complete recipe transaction. Inventory observers see
+## the final state, and autosave runs once after both categories are updated.
+func craft_item(ingredients: Dictionary, object_id: String, result_quantity: int) -> bool:
+	if object_id.is_empty() or result_quantity <= 0 or ingredients.is_empty():
+		return false
+	for ingredient_id in ingredients:
+		var item_id := str(ingredient_id)
+		var required: int = int(ingredients[ingredient_id])
+		if item_id.is_empty() or required <= 0 or get_quantity(item_id) < required:
+			return false
+
+	for ingredient_id in ingredients:
+		var item_id := str(ingredient_id)
+		var required: int = int(ingredients[ingredient_id])
+		var remaining: int = get_quantity(item_id) - required
+		if remaining == 0:
+			items.erase(item_id)
+		else:
+			items[item_id] = remaining
+
+	crafted_items[object_id] = get_crafted_quantity(object_id) + result_quantity
+	for ingredient_id in ingredients:
+		item_removed.emit(str(ingredient_id), int(ingredients[ingredient_id]))
+	crafted_item_added.emit(object_id, result_quantity)
+	_on_modified()
+	return true
 
 func clear_all(persist: bool = false) -> void:
 	items.clear()

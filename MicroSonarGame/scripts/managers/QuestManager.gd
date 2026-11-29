@@ -10,6 +10,7 @@ signal objective_updated(quest_id: String, objective_id: String, progress: int, 
 var current_quest_id: String = ""
 var current_objective: Dictionary = {}  ## { id, type, target_id, required_quantity, description }
 var completed_quests: Array[String] = []
+var _submission_in_progress: bool = false
 
 func _ready() -> void:
 	var inv: Node = get_node_or_null("/root/InventoryManager")
@@ -26,6 +27,7 @@ func set_active_objective(quest_id: String, objective: Dictionary) -> void:
 func clear_objective() -> void:
 	current_quest_id = ""
 	current_objective = {}
+	_submission_in_progress = false
 	objective_updated.emit("", "", 0, 0)
 
 func has_active_objective() -> bool:
@@ -51,12 +53,19 @@ func get_required() -> int:
 	return int(current_objective.get("required_quantity", 1))
 
 func is_objective_ready() -> bool:
-	return has_active_objective() and get_progress() >= get_required()
+	if not has_active_objective() or current_quest_id.is_empty() or current_quest_id in completed_quests or _submission_in_progress or get_required() <= 0:
+		return false
+	var obj_type: String = str(current_objective.get("type", ""))
+	if obj_type != "collect_material" and obj_type != "submit_crafted":
+		return false
+	if str(current_objective.get("target_id", "")).is_empty():
+		return false
+	return get_progress() >= get_required()
 
 ## Submit or complete the current objective.
 ## For "submit_crafted", consumes the required crafted object from InventoryManager.
 func submit_current_objective() -> bool:
-	if not is_objective_ready():
+	if _submission_in_progress or not is_objective_ready():
 		return false
 
 	var inv: Node = get_node_or_null("/root/InventoryManager")
@@ -65,7 +74,11 @@ func submit_current_objective() -> bool:
 	var req: int = get_required()
 
 	if obj_type == "submit_crafted":
-		if inv == null or not inv.remove_crafted_item(target_id, req):
+		if inv == null:
+			return false
+		_submission_in_progress = true
+		if not inv.remove_crafted_item(target_id, req):
+			_submission_in_progress = false
 			return false
 
 	var finished_id: String = current_quest_id
@@ -73,6 +86,7 @@ func submit_current_objective() -> bool:
 		completed_quests.append(finished_id)
 	current_quest_id = ""
 	current_objective = {}
+	_submission_in_progress = false
 	quest_completed.emit(finished_id)
 	return true
 

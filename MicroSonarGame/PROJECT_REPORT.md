@@ -12,9 +12,9 @@
 Both projects have been structured as **separate, decoupled systems** connected conceptually by a versioned JSON data contract (`v1.0.0`):
 
 1. **MicroSonarApp** handles native Android acoustic emission (`18–22 kHz` log-chirp), microphone capture, matched-filter impulse-response extraction, Schroeder T20 RT60 estimation, quality/failure checks, and experimental ONNX inference.
-2. **MicroSonarGame** consumes mock acoustic payloads matching the `v1.0.0` contract, interprets signal quality and confidence into provisional gameplay categories, generates seeded procedural dungeons, spawns profile-weighted resources, supports data-driven crafting and continuous story objectives, and persists inventory and story state locally.
+2. **MicroSonarGame** consumes v1.0.0 payloads from the native Android plugin on Android, or explicitly selected mock profiles during development; it interprets signal quality into provisional gameplay categories and generates seeded dungeons.
 
-The native Android-to-Godot plugin bridge is **intentionally not connected yet**; all Godot gameplay currently runs on mock acoustic profiles.
+The native Android-to-Godot Plugin v2 adapter and AAR packaging are implemented and build. A Godot Android export and physical-device scan have not succeeded in this environment, so the end-to-end bridge is not yet verified.
 
 ---
 
@@ -27,7 +27,9 @@ The native Android-to-Godot plugin bridge is **intentionally not connected yet**
         ▼                                                   ▼
   GameAcousticApi.kt                          AcousticData.gd (contract v1.0.0 Resource)
         │                                                   │
-  (Future: ScanSerializer.kt ──JSON──▶ Godot Plugin)        ▼
+  ScanSerializer.kt ──JSON──▶ Godot Plugin v2 ──▶ AcousticManager.gd
+                                                       │
+                                                       ▼
                                               AcousticInterpreter.gd
                                                 ├─ Quality & confidence scoring
                                                 └─ Provisional category (Reflective / Dampened /
@@ -84,11 +86,11 @@ The native Android-to-Godot plugin bridge is **intentionally not connected yet**
 
 ### 4.1 Project Configuration & Scenes
 - **`project.godot`**:
-  - Godot `4.x` (`config/features=PackedStringArray("4.3", "Mobile")`), `mobile` renderer, `1080×1920` portrait viewport (`canvas_items` stretch), nearest-neighbour texture filter (`default_texture_filter=0`), and 6 AutoLoads (`GameManager`, `AcousticManager`, `InventoryManager`, `CraftingManager`, `QuestManager`, `StoryManager`).
+  - Godot 4.7.2 target (`config/features` uses the 4.7 feature tag), `mobile` renderer, `1080×1920` portrait viewport (`canvas_items` stretch), and nearest-neighbour texture filtering.
 - **Scenes (`scenes/`):**
   - `Main.tscn` (`scripts/Main.gd`) — Deferred boot redirect to `MainMenu.tscn`.
   - `MainMenu.tscn` (`scripts/ui/MainMenuUI.gd`) — Scan Room & Play, Quick Play (Mock Scan), Quit.
-  - `ScanScreen.tscn` (`scripts/ui/ScanScreenUI.gd`) — Dropdown of all mock profiles, mock scan execution, interpreted profile/confidence readout, Enter Dungeon.
+  - `ScanScreen.tscn` (`scripts/ui/ScanScreenUI.gd`) — Scrollable mobile scan flow with acoustic-scan explanation, progress, permission/retry states, explicit real/mock provenance, gameplay category/confidence, neutral fallback for unreliable results, and Continue to Dungeon.
   - `Dungeon.tscn` (`scripts/dungeon/DungeonScene.gd`) — `FloorLayer`, `WallLayer`, `DecorationLayer` (`TileMapLayer`), `DungeonRenderer`, `DungeonGenerator`, `ResourceSpawner`, `Resources`, `ExitPortal` (`Area2D`), `Entities`, and UI overlays (`HUDLabel`, `DebugPanel`, `ObjectivePanel`, `InventoryLabel`, `CraftingPanel`, `Debug (F3)`, `Craft (C)`, `New Seed (R)`, `Pause`).
   - `Player.tscn` (`scripts/player/Player.gd`) — `CharacterBody2D`, `12×12` `RectangleShape2D`, `AnimatedSprite2D` (`Swordsman_lvl1` 4-directional idle/walk), `Camera2D` (`3×` zoom, position smoothing).
   - `ResourceNode.tscn` (`scripts/resources/ResourcePickup.gd`) — Collectible `Area2D` with icon sprite and proximity `[E]` prompt.
@@ -141,7 +143,10 @@ The native Android-to-Godot plugin bridge is **intentionally not connected yet**
 
 | Suite / Command | Scope | Result |
 |---|---|---|
-| `.\gradlew.bat :app:testDebugUnitTest` (`MicroSonarApp`) | `SonarEngineTest.kt` (JVM unit tests) | **BUILD SUCCESSFUL — 23/23 passed** |
+| `.\gradlew.bat :acoustic-core:test` | 23 engine tests + 12 serializer/schema tests | **35/35 passed** |
+| `.\gradlew.bat :godot-android-plugin:assembleDebug` | Godot 4.7.2 Android Plugin v2 API compilation | **BUILD SUCCESSFUL** |
+| `.\gradlew.bat :app:assembleDebug` | Standalone Android app with shared `acoustic-core` | **BUILD SUCCESSFUL** |
+| `:godot-android-plugin:packageGodotDebugAars` / `packageGodotReleaseAars` | Bridge + core AARs, including model asset | **BUILD SUCCESSFUL** |
 | `python contract/validate_fixtures.py` (`MicroSonarApp`) | 5 contract fixtures vs Draft-07 schema | **5/5 OK (exit 0)** |
 | `acoustic_profiles.json` schema check (`MicroSonarGame`) | 10 mock profiles vs Draft-07 schema | **10/10 OK** |
 | Godot `v4.7.2.stable` `--headless --import --quit` | Project + all imported assets | **IMPORT_EXIT=0** |
@@ -154,7 +159,7 @@ The native Android-to-Godot plugin bridge is **intentionally not connected yet**
 ### Acoustic & Hardware Limitations
 1. **Unvalidated acoustic heuristics:** `AcousticInterpreter` thresholds and `SonarEngine` ONNX outputs (`width/length/height`, `material`) are provisional/experimental and not calibrated against ground-truth room measurements.
 2. **No physical-device audio tests run yet:** `SonarEngineTest.kt` tests DSP logic on the JVM; real `AudioTrack`/`AudioRecord` latency, OEM AEC/AGC/NS behavior, and speaker-to-mic bleed-through vary by phone and require physical Android testing.
-3. **No live Kotlin–Godot bridge:** `MicroSonarApp` does not yet serialize `RoomMetrics` to contract `v1.0.0` JSON (`ScanSerializer.kt`), and `MicroSonarGame` only uses mock profiles.
+3. **Bridge end-to-end verification pending:** The Godot v2 plugin, serializer, strict payload validation, and explicit mock/device UI now build. No Godot Android export or physical-device scan has succeeded in this environment, so permission and hardware behavior remain unverified.
 
 ### Gameplay, UI & Mobile Limitations
 1. **Desktop-only controls:** Movement (`WASD`/Arrows), collect (`E`), craft (`C`), regen (`R`), and debug (`F3`) have **no touch UI** (no virtual joystick or mobile action buttons).
@@ -170,9 +175,10 @@ The native Android-to-Godot plugin bridge is **intentionally not connected yet**
 ## 7. Requirements Remaining to Finish as a Mobile (Android) App
 
 ### Phase A — Native Android ↔ Godot Bridge
-- [ ] Implement `ScanSerializer.kt` in `MicroSonarApp` to export `RoomMetrics` + `GameAcousticProfile` as contract `v1.0.0` JSON.
-- [ ] Build a Godot 4 Android Plugin (`.aar` + `.gdap` in `MicroSonarGame/addons/`) exposing `start_scan()` and returning the JSON payload to `AcousticManager.load_from_dict()`.
-- [ ] Handle Android `RECORD_AUDIO` runtime permission prompts, denial fallback to `UNCERTAIN`, and audio focus/lifecycle (`onPause`/`onResume`).
+- [x] Serialize native `RoomMetrics` + `GameAcousticProfile` using contract v1.0.0 and validate successful payloads before emission.
+- [x] Build the Godot Android Plugin v2 and `EditorExportPlugin` AAR packaging integration; keep the Godot game independent of acoustic DSP.
+- [x] Add runtime microphone permission handling, lifecycle/interruption handling, and an explicitly labeled mock fallback.
+- [ ] Install Godot 4.7.2 and its Android Gradle template, complete an Android export, and run the permission/scan flow on a physical device.
 
 ### Phase B — Mobile UX & Touch Controls
 - [ ] Add a touch virtual joystick / D-pad for player movement on `1080×1920` portrait screens.
@@ -189,6 +195,6 @@ The native Android-to-Godot plugin bridge is **intentionally not connected yet**
 - [ ] Calibrate `AcousticInterpreter` thresholds against real scans recorded across multiple physical Android devices and room types.
 
 ### Phase E — Android Export & Release
-- [ ] Install Godot Android Export Templates, Android SDK/NDK, and JDK.
-- [ ] Configure `export_presets.cfg` (package ID, `arm64-v8a`, `RECORD_AUDIO` permission, adaptive app icon, release keystore signing).
-- [ ] Build `.apk` / `.aab` and run end-to-end playtests on physical Android devices.
+- [ ] Install Godot 4.7.2 and its Android Gradle export template; configure Godot to use the available Android SDK and JDK.
+- [x] Configure the basic Android Gradle preset (package ID, `arm64-v8a`, `RECORD_AUDIO`, and API 28 minimum); a sanitized example is checked in.
+- [ ] Complete the Godot export, configure release signing/icons, and run end-to-end playtests on physical Android devices.

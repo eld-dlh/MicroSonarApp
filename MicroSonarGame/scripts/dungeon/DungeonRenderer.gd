@@ -1,54 +1,48 @@
-## DungeonRenderer.gd
-## Translates abstract DungeonMapData into Godot TileMapLayer tiles
-## and applies profile-driven visual themes (tile variations & layer tints).
+## Converts abstract dungeon cells into the supplied pixel-art atlas.
+## Visual only: this class does not inspect acoustic data or alter map topology.
 class_name DungeonRenderer
 extends Node
 
-# ---------------------------------------------------------------------------
-# Exports (wired in Dungeon.tscn)
-# ---------------------------------------------------------------------------
 @export var floor_layer: TileMapLayer = null
 @export var wall_layer: TileMapLayer = null
 @export var decoration_layer: TileMapLayer = null
 
-# ---------------------------------------------------------------------------
-# TileSet Atlas Mapping (matches resources/dungeon_tileset.tres)
-# ---------------------------------------------------------------------------
-const SOURCE_WALLS_FLOOR: int = 0
-const SOURCE_CRACKS:      int = 1
-const SOURCE_OBJECTS:     int = 2
+const SOURCE_WALLS_FLOOR := 0
+const SOURCE_CRACKS := 1
+const SOURCE_OBJECTS := 2
 
-const TILE_FLOOR_ROOM:     Vector2i = Vector2i(1, 6)
-const TILE_FLOOR_CORRIDOR: Vector2i = Vector2i(1, 10)
-const TILE_FLOOR_BRICK:    Vector2i = Vector2i(1, 22)
-const TILE_WALL_FACE:      Vector2i = Vector2i(1, 3)
-const TILE_WALL_TOP:       Vector2i = Vector2i(1, 0)
-const TILE_EXIT_STAIRS:    Vector2i = Vector2i(0, 0)
+const TILE_FLOOR_ROOM := Vector2i(1, 6)
+const TILE_FLOOR_CORRIDOR := Vector2i(1, 10)
+const TILE_FLOOR_BRICK := Vector2i(1, 22)
+const TILE_FLOOR_VARIANT := Vector2i(0, 22)
+const TILE_WALL_FACE := Vector2i(1, 3)
+const TILE_WALL_TOP := Vector2i(1, 0)
+const TILE_EXIT_STAIRS := Vector2i(0, 0)
 
 const TAG_TO_TILE: Dictionary = {
-	"crack":  [SOURCE_CRACKS,  Vector2i(0, 0)],
-	"sack":   [SOURCE_OBJECTS, Vector2i(12, 4)],
-	"crate":  [SOURCE_OBJECTS, Vector2i(2, 4)],
+	"crack": [SOURCE_CRACKS, Vector2i(0, 0)],
+	"crack_1": [SOURCE_CRACKS, Vector2i(1, 0)],
+	"crack_2": [SOURCE_CRACKS, Vector2i(2, 0)],
+	"sack": [SOURCE_OBJECTS, Vector2i(12, 4)],
+	"crate": [SOURCE_OBJECTS, Vector2i(2, 4)],
 	"barrel": [SOURCE_OBJECTS, Vector2i(6, 4)],
+	"crystal": [SOURCE_OBJECTS, Vector2i(22, 4)],
 }
 
+# The themes describe a provisional visual mood only. They do not represent
+# measured or inferred physical materials.
 const THEME_FLOOR_TINTS: Dictionary = {
-	"reflective": Color(0.90, 0.96, 1.08, 1.0),
-	"dampened":   Color(1.04, 0.94, 0.86, 1.0),
-	"open_weak":  Color(0.95, 1.02, 1.02, 1.0),
-	"uncertain":  Color(1.00, 1.00, 1.00, 1.0),
+	"reflective": Color(0.88, 0.91, 1.0, 1.0),
+	"dampened": Color(0.94, 0.91, 0.86, 1.0),
+	"open_weak": Color(0.91, 0.96, 0.93, 1.0),
+	"uncertain": Color(0.96, 0.94, 0.91, 1.0),
 }
-
 const THEME_WALL_TINTS: Dictionary = {
-	"reflective": Color(0.86, 0.94, 1.12, 1.0),
-	"dampened":   Color(1.05, 0.92, 0.84, 1.0),
-	"open_weak":  Color(0.94, 1.00, 1.02, 1.0),
-	"uncertain":  Color(1.00, 1.00, 1.00, 1.0),
+	"reflective": Color(0.84, 0.88, 1.0, 1.0),
+	"dampened": Color(0.92, 0.88, 0.82, 1.0),
+	"open_weak": Color(0.88, 0.94, 0.91, 1.0),
+	"uncertain": Color(0.93, 0.91, 0.88, 1.0),
 }
-
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 func render(data: DungeonMapData) -> void:
 	if floor_layer == null or wall_layer == null or decoration_layer == null:
@@ -58,45 +52,77 @@ func render(data: DungeonMapData) -> void:
 	floor_layer.clear()
 	wall_layer.clear()
 	decoration_layer.clear()
-
-	# Apply visual theme tinting
 	floor_layer.modulate = THEME_FLOOR_TINTS.get(data.visual_theme, Color.WHITE)
-	wall_layer.modulate  = THEME_WALL_TINTS.get(data.visual_theme, Color.WHITE)
+	wall_layer.modulate = THEME_WALL_TINTS.get(data.visual_theme, Color.WHITE)
+	decoration_layer.modulate = Color.WHITE
 
-	# 1. Base corridor/floor pass
-	for cell in data.floor_cells:
-		floor_layer.set_cell(cell, SOURCE_WALLS_FLOOR, TILE_FLOOR_CORRIDOR)
-
-	var brick_mod: int = 3 if data.visual_theme == "reflective" else (11 if data.visual_theme == "dampened" else 7)
+	var room_cells: Dictionary = {}
 	for room in data.rooms:
 		for x in range(room.position.x, room.end.x):
 			for y in range(room.position.y, room.end.y):
 				var cell := Vector2i(x, y)
-				if not data.floor_cells.has(cell):
-					continue
-				var tile: Vector2i = TILE_FLOOR_BRICK if ((x + y) % brick_mod == 0) else TILE_FLOOR_ROOM
-				floor_layer.set_cell(cell, SOURCE_WALLS_FLOOR, tile)
+				if data.floor_cells.has(cell):
+					room_cells[cell] = true
 
-	# 2. Walls (wall face when there is walkable floor directly below, wall top otherwise)
+	# Keep room/corridor junctions covered, and use the seed only for subtle
+	# choices among existing floor stones.
+	for cell in data.floor_cells:
+		var in_room: bool = room_cells.has(cell)
+		var tile := TILE_FLOOR_ROOM if in_room else TILE_FLOOR_CORRIDOR
+		var hash_value: int = absi(cell.x * 92837111 + cell.y * 689287499 + data.seed_value)
+		var at_room_threshold := _touches_room_transition(cell, in_room, data.floor_cells, room_cells)
+		if at_room_threshold:
+			tile = TILE_FLOOR_BRICK
+		elif in_room and hash_value % 13 == 0:
+			tile = TILE_FLOOR_VARIANT
+		elif not in_room and hash_value % 19 == 0:
+			tile = TILE_FLOOR_ROOM
+		floor_layer.set_cell(cell, SOURCE_WALLS_FLOOR, tile)
+
+	# Select front, edge and corner pieces from the local floor mask. The map
+	# builder supplies a continuous eight-connected wall border around floors.
 	for cell in data.wall_cells:
-		var has_floor_below: bool = data.floor_cells.has(cell + Vector2i.DOWN)
-		var wall_tile: Vector2i = TILE_WALL_FACE if has_floor_below else TILE_WALL_TOP
-		wall_layer.set_cell(cell, SOURCE_WALLS_FLOOR, wall_tile)
+		wall_layer.set_cell(cell, SOURCE_WALLS_FLOOR, _wall_tile_for_cell(cell, data.floor_cells))
 
-	# 3. Walkable floor decorations
+	# Decoration coordinates come from seeded map data, so the spawner can
+	# reserve those cells too. Keep entrance and exit cells clear.
 	for cell in data.decorations:
-		var tag: String = data.decorations[cell]
-		if TAG_TO_TILE.has(tag):
-			var spec: Array = TAG_TO_TILE[tag]
-			decoration_layer.set_cell(cell, spec[0], spec[1])
-
-	# 4. Solid obstacles
+		if cell != data.entrance_cell and cell != data.exit_cell:
+			_place_tag(cell, str(data.decorations[cell]))
 	for cell in data.obstacles:
-		var tag: String = data.obstacles[cell]
-		if TAG_TO_TILE.has(tag):
-			var spec: Array = TAG_TO_TILE[tag]
-			decoration_layer.set_cell(cell, spec[0], spec[1])
+		if cell != data.entrance_cell and cell != data.exit_cell:
+			_place_tag(cell, str(data.obstacles[cell]))
 
-	# 5. Exit stairs marker
 	if not data.rooms.is_empty():
 		decoration_layer.set_cell(data.exit_cell, SOURCE_OBJECTS, TILE_EXIT_STAIRS)
+
+func _touches_room_transition(cell: Vector2i, in_room: bool, floor_cells: Dictionary, room_cells: Dictionary) -> bool:
+	for dir in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		var neighbor: Vector2i = cell + dir
+		if floor_cells.has(neighbor) and room_cells.has(neighbor) != in_room:
+			return true
+	return false
+
+func _wall_tile_for_cell(cell: Vector2i, floor_cells: Dictionary) -> Vector2i:
+	var below: bool = floor_cells.has(cell + Vector2i.DOWN)
+	var left: bool = floor_cells.has(cell + Vector2i.LEFT)
+	var right: bool = floor_cells.has(cell + Vector2i.RIGHT)
+	var below_left: bool = floor_cells.has(cell + Vector2i(-1, 1))
+	var below_right: bool = floor_cells.has(cell + Vector2i(1, 1))
+
+	if below:
+		if left != right:
+			return Vector2i(0, 3) if left else Vector2i(4, 3)
+		return TILE_WALL_FACE
+	if right:
+		return Vector2i(0, 3)
+	if left:
+		return Vector2i(4, 3)
+	if below_left != below_right:
+		return Vector2i(4, 0) if below_left else Vector2i(0, 0)
+	return TILE_WALL_TOP
+
+func _place_tag(cell: Vector2i, tag: String) -> void:
+	if TAG_TO_TILE.has(tag):
+		var spec: Array = TAG_TO_TILE[tag]
+		decoration_layer.set_cell(cell, int(spec[0]), spec[1])

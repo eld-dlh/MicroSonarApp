@@ -1,0 +1,261 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/eld-dlh/MicroSonarApp/validation/physical_validation_report.schema.json",
+  "title": "MicroSonar Physical Validation Export",
+  "description": "Versioned diagnostic export. Separate from the strict Godot acoustic-data contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "schema_version", "exported_at_utc", "record_count", "records"],
+  "properties": {
+    "format": { "const": "microsonar_physical_validation" },
+    "schema_version": { "const": "1.0.0" },
+    "exported_at_utc": { "type": "string", "format": "date-time" },
+    "record_count": { "type": "integer", "minimum": 0 },
+    "records": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/scan_record" }
+    }
+  },
+  "definitions": {
+    "nullable_number": { "type": ["number", "null"] },
+    "nullable_integer": { "type": ["integer", "null"] },
+    "scan_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_id", "schema_version", "scan_id", "scan_timestamp_utc", "scan_mode",
+        "outcome", "device", "test_labels", "recording_configuration", "failure_reason", "failure_message",
+        "signal_quality", "impulse_response_quality", "decay_estimate", "warnings",
+        "gameplay_interpretation", "experimental_estimates_included"
+      ],
+      "properties": {
+        "record_id": { "type": "string", "format": "uuid" },
+        "schema_version": { "const": "1.0.0" },
+        "scan_id": { "type": "string", "pattern": "^\\d{8}_\\d{6}$" },
+        "scan_timestamp_utc": { "type": "string", "format": "date-time" },
+        "scan_mode": { "enum": ["normal", "diagnostic"] },
+        "outcome": { "enum": ["success", "failure"] },
+        "device": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["model", "android_release", "api_level"],
+          "properties": {
+            "model": { "type": ["string", "null"], "maxLength": 80 },
+            "android_release": { "type": ["string", "null"], "maxLength": 80 },
+            "api_level": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "test_labels": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["device_alias", "environment_alias", "condition_alias"],
+          "properties": {
+            "device_alias": { "type": ["string", "null"], "maxLength": 80 },
+            "environment_alias": { "type": ["string", "null"], "maxLength": 80 },
+            "condition_alias": { "type": ["string", "null"], "maxLength": 80 }
+          }
+        },
+        "recording_configuration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "actual_hardware_configuration_available", "input", "output",
+            "recording_duration_ms", "chirp", "audio_effects"
+          ],
+          "properties": {
+            "actual_hardware_configuration_available": { "type": "boolean" },
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "requested_sample_rate_hz", "actual_sample_rate_hz", "requested_channel_count",
+                "actual_channel_count", "audio_source", "encoding",
+                "minimum_buffer_size_bytes", "allocated_buffer_size_bytes"
+              ],
+              "properties": {
+                "requested_sample_rate_hz": { "type": "integer", "minimum": 1 },
+                "actual_sample_rate_hz": { "$ref": "#/definitions/nullable_integer" },
+                "requested_channel_count": { "type": "integer", "minimum": 1 },
+                "actual_channel_count": { "$ref": "#/definitions/nullable_integer" },
+                "audio_source": { "type": "string" },
+                "encoding": { "type": "string" },
+                "minimum_buffer_size_bytes": { "$ref": "#/definitions/nullable_integer" },
+                "allocated_buffer_size_bytes": { "$ref": "#/definitions/nullable_integer" }
+              }
+            },
+            "output": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "actual_sample_rate_hz", "channel_count", "encoding", "allocated_buffer_size_bytes"
+              ],
+              "properties": {
+                "actual_sample_rate_hz": { "$ref": "#/definitions/nullable_integer" },
+                "channel_count": { "$ref": "#/definitions/nullable_integer" },
+                "encoding": { "type": "string" },
+                "allocated_buffer_size_bytes": { "$ref": "#/definitions/nullable_integer" }
+              }
+            },
+            "recording_duration_ms": { "enum": [600, 1500] },
+            "chirp": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "frequency_start_hz", "frequency_end_hz", "sample_rate_hz", "duration_ms",
+                "waveform", "window", "nominal_amplitude_factor"
+              ],
+              "properties": {
+                "frequency_start_hz": { "type": "integer", "minimum": 1 },
+                "frequency_end_hz": { "type": "integer", "minimum": 1 },
+                "sample_rate_hz": { "type": "integer", "minimum": 1 },
+                "duration_ms": { "type": "integer", "minimum": 1 },
+                "waveform": { "type": "string" },
+                "window": { "type": "string" },
+                "nominal_amplitude_factor": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            },
+            "audio_effects": {
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "aec_available", "aec_was_enabled_before_scan", "aec_disabled_by_app",
+                    "agc_available", "agc_was_enabled_before_scan", "agc_disabled_by_app",
+                    "ns_available", "ns_was_enabled_before_scan", "ns_disabled_by_app"
+                  ],
+                  "properties": {
+                    "aec_available": { "type": "boolean" },
+                    "aec_was_enabled_before_scan": { "type": "boolean" },
+                    "aec_disabled_by_app": { "type": "boolean" },
+                    "agc_available": { "type": "boolean" },
+                    "agc_was_enabled_before_scan": { "type": "boolean" },
+                    "agc_disabled_by_app": { "type": "boolean" },
+                    "ns_available": { "type": "boolean" },
+                    "ns_was_enabled_before_scan": { "type": "boolean" },
+                    "ns_disabled_by_app": { "type": "boolean" }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "failure_reason": { "type": ["string", "null"] },
+        "failure_message": { "type": ["string", "null"], "maxLength": 512 },
+        "signal_quality": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "microphone_peak_amplitude", "microphone_rms_amplitude", "clipping_percent",
+                "matched_filter_peak_amplitude", "peak_to_sidelobe_rms_ratio",
+                "correlation_ratio_method", "correlation_quality_status",
+                "impulse_response_peak_sample_index", "noise_floor", "warnings"
+              ],
+              "properties": {
+                "microphone_peak_amplitude": { "$ref": "#/definitions/nullable_number" },
+                "microphone_rms_amplitude": { "$ref": "#/definitions/nullable_number" },
+                "clipping_percent": { "$ref": "#/definitions/nullable_number" },
+                "matched_filter_peak_amplitude": { "$ref": "#/definitions/nullable_number" },
+                "peak_to_sidelobe_rms_ratio": { "$ref": "#/definitions/nullable_number" },
+                "correlation_ratio_method": { "type": "string" },
+                "correlation_quality_status": { "enum": ["peak_detected", "peak_near_start"] },
+                "impulse_response_peak_sample_index": { "type": "integer", "minimum": 0 },
+                "noise_floor": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["status", "rms_amplitude", "reason"],
+                  "properties": {
+                    "status": { "const": "not_measured" },
+                    "rms_amplitude": { "type": "null" },
+                    "reason": { "type": "string" }
+                  }
+                },
+                "warnings": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          ]
+        },
+        "impulse_response_quality": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status", "peak_sample_index", "valid_window_length_samples",
+                "trimmed_length_samples", "peak_is_at_start",
+                "peak_time_includes_uncompensated_device_latency"
+              ],
+              "properties": {
+                "status": { "enum": ["captured", "peak_near_start", "partial"] },
+                "peak_sample_index": { "type": "integer", "minimum": 0 },
+                "valid_window_length_samples": { "$ref": "#/definitions/nullable_integer" },
+                "trimmed_length_samples": { "$ref": "#/definitions/nullable_integer" },
+                "peak_is_at_start": { "type": "boolean" },
+                "peak_time_includes_uncompensated_device_latency": { "type": "boolean" }
+              }
+            }
+          ]
+        },
+        "decay_estimate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status", "estimate_seconds", "reliability_status", "tail_duration_ms",
+            "has_minus_5db_crossing", "has_minus_25db_crossing", "maximum_decay_db", "clipped"
+          ],
+          "properties": {
+            "status": { "enum": ["reliable", "insufficient_decay", "recording_too_short", "invalid_signal", "not_computed"] },
+            "estimate_seconds": { "$ref": "#/definitions/nullable_number" },
+            "reliability_status": { "enum": ["reliable", "unreliable", "unavailable"] },
+            "tail_duration_ms": { "$ref": "#/definitions/nullable_number" },
+            "has_minus_5db_crossing": { "type": ["boolean", "null"] },
+            "has_minus_25db_crossing": { "type": ["boolean", "null"] },
+            "maximum_decay_db": { "$ref": "#/definitions/nullable_number" },
+            "clipped": { "type": ["boolean", "null"] }
+          }
+        },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "gameplay_interpretation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["consumer", "category", "confidence_score", "confidence_tier", "confidence_basis"],
+          "properties": {
+            "consumer": { "const": "MicroSonarGame AcousticInterpreter.gd" },
+            "category": { "enum": ["REFLECTIVE", "DAMPENED", "OPEN_WEAK", "UNCERTAIN"] },
+            "confidence_score": { "type": "number", "minimum": 0, "maximum": 1 },
+            "confidence_tier": { "enum": ["low", "medium", "high"] },
+            "confidence_basis": { "type": "string" }
+          }
+        },
+        "experimental_estimates_included": { "const": false }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "const": "success" } } },
+          "then": {
+            "properties": {
+              "failure_reason": { "type": "null" },
+              "failure_message": { "type": "null" },
+              "signal_quality": { "type": "object" },
+              "impulse_response_quality": { "type": "object" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "failure" } } },
+          "then": {
+            "properties": {
+              "failure_reason": { "type": "string" },
+              "signal_quality": { "type": ["object", "null"] }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

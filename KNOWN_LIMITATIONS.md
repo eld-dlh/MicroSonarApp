@@ -101,7 +101,9 @@ noise floor. The app cannot distinguish between:
 - Genuine echo signal in the microphone recording
 - Background noise that was present before the chirp
 
-AEC/AGC/NS effects are only **inspected** (whether enabled), never controlled.
+The engine attempts to disable enabled AEC/AGC/NS instances for the AudioRecord
+session and records whether each attempt succeeds. Device firmware or other
+OEM processing can still alter the captured signal.
 
 ---
 
@@ -252,17 +254,16 @@ caught and displayed as a `Toast`.
 
 ---
 
-### 16. Diagnostic Files Are Not Surfaced to the User
+### 16. Physical Validation Export Is a Summary, Not a Raw-Signal Archive
 
-**Location:** `MainActivity.kt` (diagnostic button handler)
+**Location:** `MainActivity.kt`, `PhysicalValidationStore.kt`
 
-```kotlin
-Toast.makeText(..., "Diagnostic scan complete. Check Cache directory.", Toast.LENGTH_LONG).show()
-```
-
-Files are saved to `context.cacheDir`, which is not accessible to the user
-without a file manager with root access or ADB. There is no share sheet,
-notification, or file provider URI exposed.
+The app now keeps success and failure summaries in private app storage and
+exports them through Android's document picker as versioned JSON. Raw
+microphone/chirp waveforms are not persisted by new scans. This protects
+ambient audio privacy, but means offline reprocessing of a waveform is not
+available. Ambient noise floor remains unavailable because there is no
+pre-chirp silence capture.
 
 ---
 
@@ -297,15 +298,31 @@ propagates) from launching two simultaneous `runSweep()` coroutines.
 
 ## Testing Limitations
 
-### 20. No Tests Beyond the Default Scaffold
+### 20. Automated Tests Do Not Validate Physical Android Audio I/O
 
-**Location:** `app/src/test/java/.../ExampleUnitTest.kt`
+**Location:** `acoustic-core/src/test`, `app/src/androidTest`
 
-The only test is:
-```kotlin
-fun addition_isCorrect() { assertEquals(4, 2 + 2) }
-```
+The project has JVM tests for contract serialization, diagnostic report shape,
+and pure DSP behavior. These tests do not exercise actual AudioTrack output,
+AudioRecord capture, OEM preprocessing, speaker/microphone frequency response,
+or physical room conditions. Instrumented physical-device validation remains
+required.
 
-There are no unit tests for `SonarEngine`, `matchedFilter`, `computeRT60`,
-`computeMelSpectrogram`, `GameAcousticApi`, or `SpectrogramView`. No
-instrumented tests exist.
+---
+
+## Physical Validation Limitations
+
+### 21. No Physical Calibration Dataset Has Been Collected
+
+**Location:** `PHYSICAL_VALIDATION_PROTOCOL.md`
+
+The 18–22 kHz interpretation thresholds are provisional. Phone transducer
+frequency responses, Android OEM audio preprocessing, placement, orientation,
+distance, and environment can affect results. No physical-device repeatability
+study or reference-instrument comparison is recorded in this repository.
+
+The current short, near-ultrasonic capture does not establish standard
+architectural RT60 accuracy. ONNX dimensions and material predictions remain
+experimental; neither should be claimed as accurate physical identification
+without independent validation. The validation report records failures and
+unreliable scans but does not automatically alter thresholds.

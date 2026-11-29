@@ -17,13 +17,14 @@ func get_recipe(object_id: String) -> RecipeData:
 
 func can_craft(object_id: String) -> bool:
 	var recipe: RecipeData = RecipeDatabase.get_by_id(object_id)
-	if recipe == null:
+	if recipe == null or recipe.object_id.is_empty() or recipe.result_quantity <= 0 or recipe.ingredients.is_empty():
 		return false
 	var inv: Node = _get_inventory()
 	if inv == null:
 		return false
 	for mat_id in recipe.ingredients:
-		if not inv.has_item(mat_id, int(recipe.ingredients[mat_id])):
+		var required: int = int(recipe.ingredients[mat_id])
+		if str(mat_id).is_empty() or required <= 0 or not inv.has_item(str(mat_id), required):
 			return false
 	return true
 
@@ -42,14 +43,9 @@ func craft(object_id: String) -> bool:
 		craft_failed.emit(object_id, "Insufficient materials")
 		return false
 
-	# Deduct required materials without triggering partial saves until all succeed
-	var prev_auto: bool = inv.auto_save
-	inv.auto_save = false
-	for mat_id in recipe.ingredients:
-		inv.remove_item(mat_id, int(recipe.ingredients[mat_id]))
-	inv.auto_save = prev_auto
-
-	inv.add_crafted_item(recipe.object_id, recipe.result_quantity)
+	if not inv.craft_item(recipe.ingredients, recipe.object_id, recipe.result_quantity):
+		craft_failed.emit(object_id, "Inventory changed before crafting completed")
+		return false
 	craft_succeeded.emit(recipe.object_id, recipe.object_id)
 	return true
 

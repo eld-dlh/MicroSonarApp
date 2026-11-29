@@ -1,6 +1,6 @@
 ; Dungeon scene — hosts TileMapLayer nodes, DungeonGenerator, DungeonRenderer, ExitPortal, and Player.
 ; Script: scripts/dungeon/DungeonScene.gd
-[gd_scene load_steps=6 format=3 uid="uid://dungeon"]
+[gd_scene load_steps=11 format=3 uid="uid://dungeon"]
 
 [ext_resource type="Script" path="res://scripts/dungeon/DungeonScene.gd" id="1_dungeonscene"]
 [ext_resource type="Script" path="res://scripts/dungeon/DungeonGenerator.gd" id="2_dungeongen"]
@@ -8,6 +8,9 @@
 [ext_resource type="TileSet" path="res://resources/dungeon_tileset.tres" id="4_tileset"]
 [ext_resource type="Script" path="res://scripts/resources/ResourceSpawner.gd" id="5_resspawner"]
 [ext_resource type="PackedScene" path="res://scenes/UI/CraftingPanel.tscn" id="6_craftingpanel"]
+[ext_resource type="PackedScene" path="res://scenes/UI/PauseMenu.tscn" id="7_pausemenu"]
+[ext_resource type="Script" path="res://scripts/ui/MobileDungeonControls.gd" id="8_mobile_controls"]
+[ext_resource type="Script" path="res://scripts/ui/SafeAreaMarginContainer.gd" id="9_safe_area"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
 size = Vector2(12, 12)
@@ -59,7 +62,23 @@ theme_override_font_sizes/font_size = 8
 
 [node name="UI" type="CanvasLayer" parent="."]
 
-[node name="HUDLabel" type="Label" parent="UI"]
+[node name="SafeArea" type="MarginContainer" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+script = ExtResource("9_safe_area")
+
+[node name="Content" type="Control" parent="UI/SafeArea"]
+layout_mode = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="HUDLabel" type="Label" parent="UI/SafeArea/Content"]
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 560.0
@@ -67,18 +86,18 @@ offset_bottom = 40.0
 text = "Dungeon"
 theme_override_font_sizes/font_size = 18
 
-[node name="DebugPanel" type="PanelContainer" parent="UI"]
+[node name="DebugPanel" type="PanelContainer" parent="UI/SafeArea/Content"]
 offset_left = 10.0
 offset_top = 52.0
 offset_right = 440.0
 offset_bottom = 220.0
 
-[node name="DebugLabel" type="Label" parent="UI/DebugPanel"]
+[node name="DebugLabel" type="Label" parent="UI/SafeArea/Content/DebugPanel"]
 layout_mode = 2
 text = "Debug"
 theme_override_font_sizes/font_size = 14
 
-[node name="ObjectivePanel" type="PanelContainer" parent="UI"]
+[node name="ObjectivePanel" type="PanelContainer" parent="UI/SafeArea/Content"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -87,33 +106,33 @@ offset_top = 60.0
 offset_right = -10.0
 offset_bottom = 220.0
 
-[node name="VBox" type="VBoxContainer" parent="UI/ObjectivePanel"]
+[node name="VBox" type="VBoxContainer" parent="UI/SafeArea/Content/ObjectivePanel"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="StoryTitleLabel" type="Label" parent="UI/ObjectivePanel/VBox"]
+[node name="StoryTitleLabel" type="Label" parent="UI/SafeArea/Content/ObjectivePanel/VBox"]
 layout_mode = 2
 text = "Story"
 theme_override_font_sizes/font_size = 16
 
-[node name="StoryTextLabel" type="Label" parent="UI/ObjectivePanel/VBox"]
+[node name="StoryTextLabel" type="Label" parent="UI/SafeArea/Content/ObjectivePanel/VBox"]
 layout_mode = 2
 text = ""
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 13
 
-[node name="ObjectiveLabel" type="Label" parent="UI/ObjectivePanel/VBox"]
+[node name="ObjectiveLabel" type="Label" parent="UI/SafeArea/Content/ObjectivePanel/VBox"]
 layout_mode = 2
 text = "Objective: —"
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 
-[node name="SubmitObjectiveButton" type="Button" parent="UI/ObjectivePanel/VBox"]
+[node name="SubmitObjectiveButton" type="Button" parent="UI/SafeArea/Content/ObjectivePanel/VBox"]
 layout_mode = 2
 disabled = true
 text = "Complete Objective"
 
-[node name="InventoryLabel" type="Label" parent="UI"]
+[node name="InventoryLabel" type="Label" parent="UI/SafeArea/Content"]
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -121,10 +140,10 @@ offset_left = 10.0
 offset_top = -44.0
 offset_right = 900.0
 offset_bottom = -10.0
-text = "Inventory: (empty) — walk near a resource and press [E]"
+text = "Inventory: (empty) | Collect: [E] / Enter or the mobile Collect button"
 theme_override_font_sizes/font_size = 15
 
-[node name="DebugButton" type="Button" parent="UI"]
+[node name="DebugButton" type="Button" parent="UI/SafeArea/Content"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -134,7 +153,7 @@ offset_right = -390.0
 offset_bottom = 50.0
 text = "Debug (F3)"
 
-[node name="CraftButton" type="Button" parent="UI"]
+[node name="CraftButton" type="Button" parent="UI/SafeArea/Content"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -144,9 +163,9 @@ offset_right = -270.0
 offset_bottom = 50.0
 text = "Craft (C)"
 
-[node name="CraftingPanel" parent="UI" instance=ExtResource("6_craftingpanel")]
+[node name="CraftingPanel" parent="UI/SafeArea/Content" instance=ExtResource("6_craftingpanel")]
 
-[node name="RegenerateButton" type="Button" parent="UI"]
+[node name="RegenerateButton" type="Button" parent="UI/SafeArea/Content"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -156,7 +175,7 @@ offset_right = -130.0
 offset_bottom = 50.0
 text = "New Seed (R)"
 
-[node name="PauseButton" type="Button" parent="UI"]
+[node name="PauseButton" type="Button" parent="UI/SafeArea/Content"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -165,3 +184,8 @@ offset_top = 10.0
 offset_right = -10.0
 offset_bottom = 50.0
 text = "Pause"
+
+[node name="PauseMenu" parent="UI/SafeArea/Content" instance=ExtResource("7_pausemenu")]
+
+[node name="MobileDungeonControls" type="Control" parent="UI/SafeArea/Content"]
+script = ExtResource("8_mobile_controls")

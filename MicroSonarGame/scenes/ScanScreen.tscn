@@ -1,9 +1,24 @@
-; Scan Screen — mock scan flow with profile picker.
-; In production this will trigger the Android acoustic engine.
-; Script: scripts/ui/ScanScreenUI.gd
-[gd_scene load_steps=2 format=3 uid="uid://scan_screen"]
+; Scan Screen — guided Android scan with an explicitly identified mock fallback.
+[gd_scene load_steps=5 format=3 uid="uid://scan_screen"]
 
 [ext_resource type="Script" path="res://scripts/ui/ScanScreenUI.gd" id="1_scanscreenui"]
+[ext_resource type="Script" path="res://scripts/ui/SafeAreaMarginContainer.gd" id="2_safe_area"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_explanation"]
+bg_color = Color(0.09, 0.1, 0.16, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.24, 0.32, 0.45, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_result"]
+bg_color = Color(0.08, 0.12, 0.16, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.28, 0.62, 0.58, 1)
 
 [node name="ScanScreen" type="Control"]
 layout_mode = 3
@@ -19,77 +34,137 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.05, 0.05, 0.1, 1)
 
-[node name="VBox" type="VBoxContainer" parent="."]
+[node name="SafeArea" type="MarginContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -300.0
-offset_top = -350.0
-offset_right = 300.0
-offset_bottom = 350.0
-alignment = 0
-theme_override_constants/separation = 20
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+script = ExtResource("2_safe_area")
 
-[node name="TitleLabel" type="Label" parent="VBox"]
+[node name="ScrollContainer" type="ScrollContainer" parent="SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="SafeArea/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="TitleLabel" type="Label" parent="SafeArea/ScrollContainer/VBox"]
 layout_mode = 2
 text = "Room Scan"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 40
 
-[node name="InstructionLabel" type="Label" parent="VBox"]
+[node name="InstructionPanel" type="PanelContainer" parent="SafeArea/ScrollContainer/VBox"]
 layout_mode = 2
-text = "Select a mock acoustic profile to simulate a room scan."
+theme_override_styles/panel = SubResource("StyleBoxFlat_explanation")
+
+[node name="InstructionLabel" type="Label" parent="SafeArea/ScrollContainer/VBox/InstructionPanel"]
+layout_mode = 2
+text = "Your phone emits a brief, high-frequency sound and listens to its reflections. The game uses the response to shape a procedural dungeon. This is a provisional gameplay signal, not a measurement of room dimensions or materials."
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 23
+
+[node name="SourceLabel" type="Label" parent="SafeArea/ScrollContainer/VBox"]
+layout_mode = 2
+text = "NO COMPLETED MEASUREMENT"
 horizontal_alignment = 1
 autowrap_mode = 3
+theme_override_font_sizes/font_size = 21
 
-[node name="ProfileLabel" type="Label" parent="VBox"]
+[node name="StatusLabel" type="Label" parent="SafeArea/ScrollContainer/VBox"]
 layout_mode = 2
-text = "Mock Profile:"
+text = "Choose an Android scan or preview a clearly marked simulated profile."
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 22
 
-[node name="ProfileOptionButton" type="OptionButton" parent="VBox"]
+[node name="ProgressBar" type="ProgressBar" parent="SafeArea/ScrollContainer/VBox"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 14)
+show_percentage = false
+visible = false
+
+[node name="ProfileLabel" type="Label" parent="SafeArea/ScrollContainer/VBox"]
+layout_mode = 2
+text = "SIMULATED PROFILE — PREVIEW ONLY"
+theme_override_font_sizes/font_size = 18
+
+[node name="ProfileOptionButton" type="OptionButton" parent="SafeArea/ScrollContainer/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
 name = "ProfileOptionButton"
+theme_override_font_sizes/font_size = 22
 
-[node name="StatusLabel" type="Label" parent="VBox"]
-layout_mode = 2
-name = "StatusLabel"
-text = "No scan performed."
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="ResultPanel" type="PanelContainer" parent="VBox"]
+[node name="ResultPanel" type="PanelContainer" parent="SafeArea/ScrollContainer/VBox"]
 layout_mode = 2
 name = "ResultPanel"
 visible = false
+theme_override_styles/panel = SubResource("StyleBoxFlat_result")
 
-[node name="ResultLabel" type="Label" parent="VBox/ResultPanel"]
+[node name="ResultContent" type="VBoxContainer" parent="SafeArea/ScrollContainer/VBox/ResultPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ResultHeading" type="Label" parent="SafeArea/ScrollContainer/VBox/ResultPanel/ResultContent"]
+layout_mode = 2
+text = "GAMEPLAY PROFILE"
+theme_override_font_sizes/font_size = 18
+
+[node name="CategoryLabel" type="Label" parent="SafeArea/ScrollContainer/VBox/ResultPanel/ResultContent"]
+layout_mode = 2
+text = "Uncertain / Low-confidence"
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 30
+
+[node name="ConfidenceLabel" type="Label" parent="SafeArea/ScrollContainer/VBox/ResultPanel/ResultContent"]
+layout_mode = 2
+text = "Confidence: Low"
+theme_override_font_sizes/font_size = 22
+
+[node name="ResultExplanationLabel" type="Label" parent="SafeArea/ScrollContainer/VBox/ResultPanel/ResultContent"]
 layout_mode = 2
 text = ""
 autowrap_mode = 3
+theme_override_font_sizes/font_size = 20
 
-[node name="ButtonRow" type="HBoxContainer" parent="VBox"]
+[node name="WarningsLabel" type="Label" parent="SafeArea/ScrollContainer/VBox/ResultPanel/ResultContent"]
 layout_mode = 2
-alignment = 1
-theme_override_constants/separation = 20
+text = ""
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 18
 
-[node name="ScanButton" type="Button" parent="VBox/ButtonRow"]
+[node name="DeviceScanButton" type="Button" parent="SafeArea/ScrollContainer/VBox"]
 layout_mode = 2
-custom_minimum_size = Vector2(240, 60)
-text = "Run Mock Scan"
+custom_minimum_size = Vector2(0, 76)
+text = "Scan With Microphone"
+theme_override_font_sizes/font_size = 24
 
-[node name="StartDungeonButton" type="Button" parent="VBox/ButtonRow"]
+[node name="ScanButton" type="Button" parent="SafeArea/ScrollContainer/VBox"]
 layout_mode = 2
-custom_minimum_size = Vector2(240, 60)
-text = "Enter Dungeon"
+custom_minimum_size = Vector2(0, 70)
+text = "Run MOCK Preview (Simulated)"
+name = "ScanButton"
+theme_override_font_sizes/font_size = 22
+
+[node name="StartDungeonButton" type="Button" parent="SafeArea/ScrollContainer/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 76)
+text = "Continue / Enter Dungeon"
 name = "StartDungeonButton"
 disabled = true
+theme_override_font_sizes/font_size = 25
 
-[node name="BackButton" type="Button" parent="VBox"]
+[node name="BackButton" type="Button" parent="SafeArea/ScrollContainer/VBox"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 64)
 text = "← Back to Menu"
 name = "BackButton"
+theme_override_font_sizes/font_size = 22

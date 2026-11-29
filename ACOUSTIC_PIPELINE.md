@@ -28,7 +28,8 @@ the order they execute inside `runSweep()`.
 suspend fun runSweep(isDiagnostic: Boolean = false): RoomMetrics
     — called from MainActivity on Dispatchers.Default via withContext
     — isDiagnostic = false → 0.6 s recording
-    — isDiagnostic = true  → 1.5 s recording + file dump
+    — isDiagnostic = true  → 1.5 s recording
+    — scan ID and UTC start timestamp are passed into the result for diagnostics
 ```
 
 ---
@@ -71,8 +72,9 @@ speaker starts and stops. Amplitude is capped at 0.85 (not full scale).
 | Transfer mode | `MODE_STATIC` |
 | Buffer size | `chirp.size × 4` bytes |
 
-The chirp is written with `AudioTrack.WRITE_BLOCKING`, then `track.play()` is
-called immediately before recording begins.
+The chirp is written with `AudioTrack.WRITE_BLOCKING`. `AudioRecord` is started,
+a best-effort pre-roll is drained, and then `track.play()` is called. The two
+devices are not hardware-synchronised.
 
 ### Capture — `AudioRecord`
 
@@ -82,7 +84,7 @@ called immediately before recording begins.
 | Sample rate | 48 000 Hz |
 | Channel config | `CHANNEL_IN_MONO` |
 | Encoding | `ENCODING_PCM_16BIT` |
-| Buffer size | `max(minBufferSize, totalRecordSamples × 2)` |
+| Buffer size | `max(minBufferSize × 2, totalRecordSamples × 2)` |
 
 Reads are blocking (`AudioRecord.READ_BLOCKING`) in a loop until
 `totalRecordSamples` are accumulated.
@@ -94,8 +96,9 @@ Before recording, `SonarEngine` checks availability and enabled state of:
 - `AutomaticGainControl` (AGC)
 - `NoiseSuppressor` (NS)
 
-These effects are **not enabled or disabled** by the app — their state is
-only **logged** (into the diagnostic JSON in diagnostic mode).
+The engine attempts to disable enabled AEC, AGC, and NS instances for its
+AudioRecord session and records availability, prior enabled state, and whether
+disable succeeded. OEM audio processing may still affect the result.
 
 ### Post-capture Metrics
 
@@ -110,8 +113,10 @@ rms           = sqrt( sum(sample²) / totalRecordSamples )
 clipPercentage = clipCount / totalRecordSamples × 100
 ```
 
-In normal (non-diagnostic) mode, `saveWav("raw_recording.wav", recordedBuffer, 48000)` is
-called after I/O completes.
+Microphone and chirp waveforms are not persisted. Per-scan summaries are stored
+without raw audio and can be exported from the Android app as a versioned JSON
+report. The current pipeline has no pre-chirp silence interval, so ambient
+noise-floor RMS is explicitly unavailable.
 
 ---
 
@@ -147,6 +152,7 @@ Positions i ≥ validFullWindowLen are explicitly zeroed in both outRaw and outN
 | `maxAbsVal` | Peak absolute correlation value |
 | `maxAbsIdx` | Index (sample) of the peak |
 | `validFullWindowLength` | Upper bound of valid correlation data |
+| `peakToSidelobeRmsRatio` | Peak divided by correlation RMS outside ±2 ms of the peak; descriptive, not calibrated |
 
 ---
 
@@ -336,58 +342,22 @@ Softmax confidence:
 
 ---
 
-## Step 8 — Diagnostic File Output (diagnostic mode only)
+## Step 8 — Physical validation report
 
-All files written to `context.cacheDir`.
+The Android app appends a diagnostic record for every completed or failed scan
+to its private JSONL store. **Export Validation JSON** produces an aggregate
+report validated against
+`validation/physical_validation_report.schema.json`. Each record includes
+device model/Android version, optional anonymous device/environment/condition
+labels, requested and reported audio configuration, chirp parameters,
+signal/clipping/correlation quality, IR window, decay status, warnings/failure
+reason, and the provisional Godot gameplay category and confidence heuristic.
 
-| Filename pattern | Format | Contents |
-|---|---|---|
-| `diag_<ts>_mic.wav` | PCM WAV 16-bit 48 kHz mono | Full microphone recording |
-| `diag_<ts>_chirp.wav` | PCM WAV 16-bit 48 kHz mono | Reference chirp signal |
-| `diag_<ts>_correlation.csv` | CSV (`time_sec,amplitude`) | Full normalised IR over time |
-| `diag_<ts>_meta.json` | JSON | See schema below |
-| `raw_recording.wav` | PCM WAV 16-bit 48 kHz mono | Written in **normal** scan mode |
-
-**`diag_<ts>_meta.json` schema:**
-```json
-{
-  "scan_id": "yyyyMMdd_HHmmss",
-  "sample_rate": 48000,
-  "recording_duration_sec": 1.5,
-  "chirp_duration_sec": 0.1,
-  "mic_metrics": {
-    "peak_amplitude": float,
-    "rms_amplitude": float,
-    "clipping_percentage": float
-  },
-  "correlation_metrics": {
-    "peak_index": int,
-    "peak_time_ms": float,
-    "peak_amplitude": float,
-    "available_tail_samples": int,
-    "available_tail_ms": float
-  },
-  "audio_effects": {
-    "aec_available": bool, "aec_enabled": bool,
-    "agc_available": bool, "agc_enabled": bool,
-    "ns_available": bool,  "ns_enabled": bool
-  },
-  "rt60_diagnostics": {
-    "is_reliable": bool,
-    "peak_index": int,
-    "tail_duration_ms": float,
-    "has_minus_5db_crossing": bool,
-    "has_minus_25db_crossing": bool,
-    "available_decay_range_db": float,
-    "status_description": string
-  }
-}
-```
-
-**`saveWav(filename, data, sampleRate)` — WAV serialiser:**
-
-Writes a valid 44-byte RIFF/WAVE/PCM header then 16-bit little-endian PCM.
-Input floats are clamped to [−1, +1] before conversion: `short = float × 32767`.
+The report deliberately does not include raw microphone or chirp audio,
+location, serial number, Android ID, or ONNX dimension/material predictions.
+The ambient noise floor is recorded as unavailable because no pre-chirp
+ambient capture exists. See `PHYSICAL_VALIDATION_PROTOCOL.md` for the
+repeatability and reference-measurement procedure.
 
 ---
 
@@ -430,7 +400,7 @@ AudioTrack   AudioRecord
                    │
                    ├─► recordedBuffer: FloatArray[totalRecordSamples]
                    │        ├─ maxAmp, rms, clipCount (computed inline)
-                   │        └─► saveWav("raw_recording.wav")  [normal mode]
+                   │        └─► diagnostic summary record (no raw audio)
                    │
                    └─► matchedFilter(recordedBuffer, chirp)
                                │
@@ -465,3 +435,8 @@ AudioTrack   AudioRecord
 MainActivity      GameAcousticApi
 (display UI)      (game profile)
 ```
+
+The Godot game's `AcousticInterpreter.gd` applies a separate provisional
+category/confidence heuristic to the versioned payload. The validation report
+records that game's category and heuristic confidence without changing the
+strict v1.0.0 game payload.

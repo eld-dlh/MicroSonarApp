@@ -1,0 +1,34 @@
+-- Merging decision tree log ---
+manifest
+ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:2:1-10:12
+INJECTED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:2:1-10:12
+	package
+		INJECTED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml
+	xmlns:android
+		ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:2:11-69
+uses-permission#android.permission.RECORD_AUDIO
+ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:3:5-71
+	android:name
+		ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:3:22-68
+uses-feature#android.hardware.microphone
+ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:4:5-89
+	android:required
+		ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:4:62-86
+	android:name
+		ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:4:19-61
+application
+ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:5:5-9:19
+meta-data#org.godotengine.plugin.v2.MicroSonarAcousticBridge
+ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:6:9-8:79
+	android:value
+		ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:8:13-76
+	android:name
+		ADDED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml:7:13-78
+uses-sdk
+INJECTED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml
+INJECTED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from D:\5th Sem - PBL\git\MicroSonarApp\godot-android-plugin\src\main\AndroidManifest.xml

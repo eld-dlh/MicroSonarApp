@@ -27,7 +27,13 @@ extends Resource
 @export var obstacle_density: float = 0.18
 @export var obstacle_style: String = "neutral"    ## "geometric" | "organic" | "sparse" | "neutral"
 @export var visual_theme: String = "uncertain"    ## "reflective" | "dampened" | "open_weak" | "uncertain"
-@export var reverb_level: float = 0.0
+@export_range(0.0, 1.0, 0.01) var reverb_level: float = 0.0:
+	set(value):
+		var safe_level := clampf(value, 0.0, 1.0)
+		if is_equal_approx(reverb_level, safe_level):
+			return
+		reverb_level = safe_level
+		emit_changed()
 @export var surface_material: String = "Drywall"
 @export var environment_tier: String = "UNCERTAIN"
 @export var environment_label: String = "Uncertain / Low-confidence"

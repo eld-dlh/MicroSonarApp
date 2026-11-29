@@ -31,6 +31,7 @@ func refresh() -> void:
 	if recipe_list == null:
 		return
 	for child in recipe_list.get_children():
+		recipe_list.remove_child(child)
 		child.queue_free()
 
 	var cm: Node = get_node_or_null("/root/CraftingManager")
@@ -70,7 +71,7 @@ func refresh() -> void:
 		var craftable: bool = cm.can_craft(recipe.object_id)
 		craft_btn.text = "Craft %s" % recipe.display_name if craftable else "Missing Materials"
 		craft_btn.disabled = not craftable
-		craft_btn.pressed.connect(func(): cm.craft(recipe.object_id))
+		craft_btn.pressed.connect(cm.craft.bind(recipe.object_id))
 		card.add_child(craft_btn)
 
 		var sep := HSeparator.new()

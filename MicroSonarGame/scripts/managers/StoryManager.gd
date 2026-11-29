@@ -22,8 +22,12 @@ func _ready() -> void:
 
 	if not load_state():
 		current_stage_index = 0
+		completed_stages.clear()
 		is_story_complete = false
-	_activate_current_stage()
+		var restart_quest_manager: Node = get_node_or_null("/root/QuestManager")
+		if restart_quest_manager != null:
+			restart_quest_manager.completed_quests.clear()
+		_activate_current_stage()
 	print("[StoryManager] Initialised — stage=%d complete=%s" % [current_stage_index, is_story_complete])
 
 func get_current_stage() -> Dictionary:
@@ -38,6 +42,9 @@ func reset_story(persist: bool = false) -> void:
 	current_stage_index = 0
 	completed_stages.clear()
 	is_story_complete = false
+	var qm: Node = get_node_or_null("/root/QuestManager")
+	if qm != null:
+		qm.completed_quests.clear()
 	if persist:
 		save_state()
 	_activate_current_stage()
@@ -76,11 +83,29 @@ func load_state(path: String = save_path) -> bool:
 		push_warning("[StoryManager] Invalid save file JSON: %s" % path)
 		return false
 
-	current_stage_index = int(parsed.get("current_stage_index", 0))
-	is_story_complete = bool(parsed.get("is_story_complete", false))
+	var stages: Array[Dictionary] = StoryProgression.get_stages()
+	current_stage_index = clampi(int(parsed.get("current_stage_index", 0)), 0, stages.size())
+	is_story_complete = bool(parsed.get("is_story_complete", false)) or current_stage_index >= stages.size()
+	if is_story_complete:
+		current_stage_index = stages.size()
 	completed_stages.clear()
-	for s in parsed.get("completed_stages", []):
-		completed_stages.append(str(s))
+	var previously_reached: Dictionary = {}
+	for i in range(mini(current_stage_index, stages.size())):
+		var reached_id := str(stages[i].get("stage_id", ""))
+		if not reached_id.is_empty():
+			previously_reached[reached_id] = true
+	var saved_completed: Variant = parsed.get("completed_stages", [])
+	if saved_completed is Array:
+		for s in saved_completed:
+			var saved_stage_id := str(s)
+			if previously_reached.has(saved_stage_id) and not saved_stage_id in completed_stages:
+				completed_stages.append(saved_stage_id)
+	# Reconcile the completion ledger with the saved cursor, keeping malformed or
+	# older saves from reopening already-finished stages.
+	for i in range(mini(current_stage_index, stages.size())):
+		var reached_stage_id := str(stages[i].get("stage_id", ""))
+		if not reached_stage_id.is_empty() and not reached_stage_id in completed_stages:
+			completed_stages.append(reached_stage_id)
 
 	var qm: Node = get_node_or_null("/root/QuestManager")
 	if qm != null:

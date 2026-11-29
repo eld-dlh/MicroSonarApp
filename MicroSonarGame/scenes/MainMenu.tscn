@@ -59,7 +59,7 @@ name = "PlayButton"
 [node name="QuickPlayButton" type="Button" parent="VBox"]
 layout_mode = 2
 custom_minimum_size = Vector2(400, 60)
-text = "Quick Play (Mock Scan)"
+text = "Quick Play (Mock Scan — Simulated)"
 name = "QuickPlayButton"
 
 [node name="QuitButton" type="Button" parent="VBox"]

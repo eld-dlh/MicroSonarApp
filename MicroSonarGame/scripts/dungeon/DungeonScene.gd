@@ -8,19 +8,19 @@ extends Node2D
 @onready var resource_spawner: ResourceSpawner = $ResourceSpawner
 @onready var resources_container: Node2D = $Resources
 @onready var exit_portal: Area2D = $ExitPortal
-@onready var hud_label: Label = $UI/HUDLabel
-@onready var debug_panel: PanelContainer = $UI/DebugPanel
-@onready var debug_label: Label = $UI/DebugPanel/DebugLabel
-@onready var inventory_label: Label = $UI/InventoryLabel
-@onready var story_title_label: Label = $UI/ObjectivePanel/VBox/StoryTitleLabel
-@onready var story_text_label: Label = $UI/ObjectivePanel/VBox/StoryTextLabel
-@onready var objective_label: Label = $UI/ObjectivePanel/VBox/ObjectiveLabel
-@onready var submit_obj_btn: Button = $UI/ObjectivePanel/VBox/SubmitObjectiveButton
-@onready var debug_btn: Button = $UI/DebugButton
-@onready var craft_btn: Button = $UI/CraftButton
-@onready var crafting_panel: PanelContainer = $UI/CraftingPanel
-@onready var regen_btn: Button = $UI/RegenerateButton
-@onready var pause_btn: Button = $UI/PauseButton
+@onready var hud_label: Label = $UI/SafeArea/Content/HUDLabel
+@onready var debug_panel: PanelContainer = $UI/SafeArea/Content/DebugPanel
+@onready var debug_label: Label = $UI/SafeArea/Content/DebugPanel/DebugLabel
+@onready var inventory_label: Label = $UI/SafeArea/Content/InventoryLabel
+@onready var story_title_label: Label = $UI/SafeArea/Content/ObjectivePanel/VBox/StoryTitleLabel
+@onready var story_text_label: Label = $UI/SafeArea/Content/ObjectivePanel/VBox/StoryTextLabel
+@onready var objective_label: Label = $UI/SafeArea/Content/ObjectivePanel/VBox/ObjectiveLabel
+@onready var submit_obj_btn: Button = $UI/SafeArea/Content/ObjectivePanel/VBox/SubmitObjectiveButton
+@onready var debug_btn: Button = $UI/SafeArea/Content/DebugButton
+@onready var craft_btn: Button = $UI/SafeArea/Content/CraftButton
+@onready var crafting_panel: PanelContainer = $UI/SafeArea/Content/CraftingPanel
+@onready var regen_btn: Button = $UI/SafeArea/Content/RegenerateButton
+@onready var pause_btn: Button = $UI/SafeArea/Content/PauseButton
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 const TILE_SIZE: int = 16   ## pixels per tile
@@ -70,6 +70,8 @@ func _toggle_debug_panel() -> void:
 	debug_panel.visible = not debug_panel.visible
 
 func regenerate_new_seed() -> void:
+	if _exit_locked:
+		return
 	_exit_locked = true
 	_profile.random_seed = randi()
 	generator.generate(_profile)
@@ -82,6 +84,10 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	if map_data == null or map_data.rooms.is_empty():
 		push_error("[DungeonScene] No rooms generated")
 		return
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.set_dungeon_profile(_profile)
+		audio.start_dungeon_ambience()
 
 	var entrance_px: Vector2 = _cell_to_world_center(map_data.entrance_cell)
 	var exit_px: Vector2 = _cell_to_world_center(map_data.exit_cell)
@@ -106,6 +112,12 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	print("[DungeonScene] Player at %s (cell %s), Exit at %s (cell %s)" % [
 		entrance_px, map_data.entrance_cell, exit_px, map_data.exit_cell
 	])
+
+func _exit_tree() -> void:
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.stop_dungeon_ambience()
+		audio.set_dungeon_profile(null)
 
 func _on_exit_body_entered(body: Node2D) -> void:
 	if _exit_locked:
@@ -188,5 +200,6 @@ func _get_profile_from_params() -> DungeonProfile:
 	var am: Node = get_node_or_null("/root/AcousticManager")
 	if am != null:
 		var data: AcousticData = am.get_current_data()
-		return DungeonProfile.from_acoustic_data(data)
+		if data != null:
+			return DungeonProfile.from_acoustic_data(data)
 	return DungeonProfile.default_profile()
