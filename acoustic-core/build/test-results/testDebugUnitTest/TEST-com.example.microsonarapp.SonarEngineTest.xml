@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.example.microsonarapp.SonarEngineTest" tests="23" skipped="0" failures="0" errors="0" timestamp="2026-11-29T15:58:04.796Z" hostname="DESKTOP-5L58IP3" time="5.141">
+<testsuite name="com.example.microsonarapp.SonarEngineTest" tests="23" skipped="0" failures="0" errors="0" timestamp="2026-11-29T16:18:28.217Z" hostname="DESKTOP-5L58IP3" time="9.048">
   <properties/>
-  <testcase name="computeMelSpectrogram output is in range -1 to 1" classname="com.example.microsonarapp.SonarEngineTest" time="1.928"/>
-  <testcase name="generateLogChirp is Hann-windowed - first and last samples near zero" classname="com.example.microsonarapp.SonarEngineTest" time="0.002"/>
-  <testcase name="computeRT60 on exponential decay returns Reliable with correct RT60" classname="com.example.microsonarapp.SonarEngineTest" time="0.01"/>
-  <testcase name="matchedFilter echo shorter than ref returns empty result" classname="com.example.microsonarapp.SonarEngineTest" time="0.0"/>
-  <testcase name="matchedFilter delayed echo - peak at delay offset" classname="com.example.microsonarapp.SonarEngineTest" time="0.037"/>
-  <testcase name="computeRT60 insufficient decay returns InsufficientDecayRange" classname="com.example.microsonarapp.SonarEngineTest" time="0.009"/>
-  <testcase name="computeMelSpectrogram returns 128x128 output" classname="com.example.microsonarapp.SonarEngineTest" time="1.568"/>
-  <testcase name="matchedFilter silent echo returns zero maxAbsVal" classname="com.example.microsonarapp.SonarEngineTest" time="0.04"/>
-  <testcase name="dimsPlausible false for zero dimension" classname="com.example.microsonarapp.SonarEngineTest" time="0.0"/>
+  <testcase name="computeMelSpectrogram output is in range -1 to 1" classname="com.example.microsonarapp.SonarEngineTest" time="4.414"/>
+  <testcase name="generateLogChirp is Hann-windowed - first and last samples near zero" classname="com.example.microsonarapp.SonarEngineTest" time="0.001"/>
+  <testcase name="computeRT60 on exponential decay returns Reliable with correct RT60" classname="com.example.microsonarapp.SonarEngineTest" time="0.033"/>
+  <testcase name="matchedFilter echo shorter than ref returns empty result" classname="com.example.microsonarapp.SonarEngineTest" time="0.002"/>
+  <testcase name="matchedFilter delayed echo - peak at delay offset" classname="com.example.microsonarapp.SonarEngineTest" time="0.039"/>
+  <testcase name="computeRT60 insufficient decay returns InsufficientDecayRange" classname="com.example.microsonarapp.SonarEngineTest" time="0.007"/>
+  <testcase name="computeMelSpectrogram returns 128x128 output" classname="com.example.microsonarapp.SonarEngineTest" time="2.387"/>
+  <testcase name="matchedFilter silent echo returns zero maxAbsVal" classname="com.example.microsonarapp.SonarEngineTest" time="0.055"/>
+  <testcase name="dimsPlausible false for zero dimension" classname="com.example.microsonarapp.SonarEngineTest" time="0.001"/>
   <testcase name="matchedFilter identity case - echo equals ref - peak at index 0" classname="com.example.microsonarapp.SonarEngineTest" time="0.001"/>
   <testcase name="generateLogChirp returns correct number of samples" classname="com.example.microsonarapp.SonarEngineTest" time="0.001"/>
-  <testcase name="matchedFilter peakIsAtStart false when peak beyond 2ms guard" classname="com.example.microsonarapp.SonarEngineTest" time="0.004"/>
-  <testcase name="matchedFilter peakIsAtStart true when peak within 2ms guard" classname="com.example.microsonarapp.SonarEngineTest" time="0.001"/>
+  <testcase name="matchedFilter peakIsAtStart false when peak beyond 2ms guard" classname="com.example.microsonarapp.SonarEngineTest" time="0.003"/>
+  <testcase name="matchedFilter peakIsAtStart true when peak within 2ms guard" classname="com.example.microsonarapp.SonarEngineTest" time="0.01"/>
   <testcase name="computeRT60 tail shorter than 100ms returns RecordingTooShort" classname="com.example.microsonarapp.SonarEngineTest" time="0.0"/>
-  <testcase name="computeRT60 empty input returns InvalidSignal" classname="com.example.microsonarapp.SonarEngineTest" time="0.001"/>
-  <testcase name="computeRT60 on silence returns InvalidSignal" classname="com.example.microsonarapp.SonarEngineTest" time="0.004"/>
-  <testcase name="generateLogChirp amplitude does not exceed 0_85" classname="com.example.microsonarapp.SonarEngineTest" time="0.002"/>
+  <testcase name="computeRT60 empty input returns InvalidSignal" classname="com.example.microsonarapp.SonarEngineTest" time="0.0"/>
+  <testcase name="computeRT60 on silence returns InvalidSignal" classname="com.example.microsonarapp.SonarEngineTest" time="0.0"/>
+  <testcase name="generateLogChirp amplitude does not exceed 0_85" classname="com.example.microsonarapp.SonarEngineTest" time="0.003"/>
   <testcase name="computeRT60 flags rt60Clipped when minus25dB crossing is near tail end" classname="com.example.microsonarapp.SonarEngineTest" time="0.002"/>
   <testcase name="dimsPlausible true for valid dimensions" classname="com.example.microsonarapp.SonarEngineTest" time="0.001"/>
   <testcase name="dimsPlausible false for excessively large dimension" classname="com.example.microsonarapp.SonarEngineTest" time="0.0"/>
   <testcase name="matchedFilter zeroes positions beyond validFullWindowLength" classname="com.example.microsonarapp.SonarEngineTest" time="0.011"/>
-  <testcase name="dimsPlausible false for negative dimension" classname="com.example.microsonarapp.SonarEngineTest" time="0.001"/>
-  <testcase name="computeMelSpectrogram handles signal shorter than nFft by zero-padding" classname="com.example.microsonarapp.SonarEngineTest" time="1.515"/>
+  <testcase name="dimsPlausible false for negative dimension" classname="com.example.microsonarapp.SonarEngineTest" time="0.0"/>
+  <testcase name="computeMelSpectrogram handles signal shorter than nFft by zero-padding" classname="com.example.microsonarapp.SonarEngineTest" time="2.07"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

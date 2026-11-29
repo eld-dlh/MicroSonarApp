@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.example.microsonarapp.CorrelationQualityTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-11-29T15:58:02.758Z" hostname="DESKTOP-5L58IP3" time="0.048">
+<testsuite name="com.example.microsonarapp.CorrelationQualityTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-11-29T16:18:26.754Z" hostname="DESKTOP-5L58IP3" time="0.017">
   <properties/>
-  <testcase name="ratio is unavailable when no finite sidelobe rms can be measured" classname="com.example.microsonarapp.CorrelationQualityTest" time="0.008"/>
-  <testcase name="peak to sidelobe ratio excludes the configured peak neighborhood" classname="com.example.microsonarapp.CorrelationQualityTest" time="0.001"/>
+  <testcase name="ratio is unavailable when no finite sidelobe rms can be measured" classname="com.example.microsonarapp.CorrelationQualityTest" time="0.004"/>
+  <testcase name="peak to sidelobe ratio excludes the configured peak neighborhood" classname="com.example.microsonarapp.CorrelationQualityTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

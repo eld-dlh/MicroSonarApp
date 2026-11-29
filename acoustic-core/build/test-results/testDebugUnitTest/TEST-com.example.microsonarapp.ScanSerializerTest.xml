@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.example.microsonarapp.ScanSerializerTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-11-29T15:58:03.877Z" hostname="DESKTOP-5L58IP3" time="0.837">
+<testsuite name="com.example.microsonarapp.ScanSerializerTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-11-29T16:18:27.704Z" hostname="DESKTOP-5L58IP3" time="0.465">
   <properties/>
-  <testcase name="invalid required ML values are rejected rather than emitted as invalid JSON" classname="com.example.microsonarapp.ScanSerializerTest" time="0.007"/>
-  <testcase name="bridge validator rejects malformed or incompatible successful payloads" classname="com.example.microsonarapp.ScanSerializerTest" time="0.095"/>
-  <testcase name="missing correlation measurement fails closed instead of appearing as a completed scan" classname="com.example.microsonarapp.ScanSerializerTest" time="0.094"/>
-  <testcase name="normal result follows v1 contract shape and carries gameplay profile" classname="com.example.microsonarapp.ScanSerializerTest" time="0.095"/>
-  <testcase name="failure mapper retains engine failure code and partial measurements" classname="com.example.microsonarapp.ScanSerializerTest" time="0.07"/>
-  <testcase name="silent scans become failures and retain finite partial signal quality" classname="com.example.microsonarapp.ScanSerializerTest" time="0.108"/>
-  <testcase name="failed scan does not masquerade as weak success" classname="com.example.microsonarapp.ScanSerializerTest" time="0.075"/>
-  <testcase name="weak but completed response is successful and profile is unreliable" classname="com.example.microsonarapp.ScanSerializerTest" time="0.033"/>
-  <testcase name="Godot contract fixtures parse with expected v1 envelope" classname="com.example.microsonarapp.ScanSerializerTest" time="0.15"/>
-  <testcase name="clipped result keeps warnings and clipping metadata" classname="com.example.microsonarapp.ScanSerializerTest" time="0.066"/>
-  <testcase name="unavailable failure measurements are null and invalid measured values are rejected" classname="com.example.microsonarapp.ScanSerializerTest" time="0.025"/>
-  <testcase name="malformed reliable RT60 becomes an unreliable profile" classname="com.example.microsonarapp.ScanSerializerTest" time="0.014"/>
+  <testcase name="invalid required ML values are rejected rather than emitted as invalid JSON" classname="com.example.microsonarapp.ScanSerializerTest" time="0.01"/>
+  <testcase name="bridge validator rejects malformed or incompatible successful payloads" classname="com.example.microsonarapp.ScanSerializerTest" time="0.029"/>
+  <testcase name="missing correlation measurement fails closed instead of appearing as a completed scan" classname="com.example.microsonarapp.ScanSerializerTest" time="0.061"/>
+  <testcase name="normal result follows v1 contract shape and carries gameplay profile" classname="com.example.microsonarapp.ScanSerializerTest" time="0.043"/>
+  <testcase name="failure mapper retains engine failure code and partial measurements" classname="com.example.microsonarapp.ScanSerializerTest" time="0.069"/>
+  <testcase name="silent scans become failures and retain finite partial signal quality" classname="com.example.microsonarapp.ScanSerializerTest" time="0.049"/>
+  <testcase name="failed scan does not masquerade as weak success" classname="com.example.microsonarapp.ScanSerializerTest" time="0.018"/>
+  <testcase name="weak but completed response is successful and profile is unreliable" classname="com.example.microsonarapp.ScanSerializerTest" time="0.026"/>
+  <testcase name="Godot contract fixtures parse with expected v1 envelope" classname="com.example.microsonarapp.ScanSerializerTest" time="0.102"/>
+  <testcase name="clipped result keeps warnings and clipping metadata" classname="com.example.microsonarapp.ScanSerializerTest" time="0.018"/>
+  <testcase name="unavailable failure measurements are null and invalid measured values are rejected" classname="com.example.microsonarapp.ScanSerializerTest" time="0.019"/>
+  <testcase name="malformed reliable RT60 becomes an unreliable profile" classname="com.example.microsonarapp.ScanSerializerTest" time="0.016"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
