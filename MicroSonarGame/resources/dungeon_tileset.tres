@@ -1,27 +1,26 @@
 [gd_resource type="TileSet" load_steps=7 format=3 uid="uid://dungeon_tileset"]
 
-[ext_resource type="Texture2D" path="res://assets/dungeon_tileset/pixel_dungeon/walls_floor.png" id="1_walls_floor"]
-[ext_resource type="Texture2D" path="res://assets/dungeon_tileset/pixel_dungeon/decorative_cracks_floor.png" id="2_cracks_floor"]
-[ext_resource type="Texture2D" path="res://assets/dungeon_tileset/pixel_dungeon/Objects.png" id="3_objects"]
+[ext_resource type="Texture2D" path="res://assets/tiles/walls_floor.png" id="1_walls_floor"]
+[ext_resource type="Texture2D" path="res://assets/tiles/decorative_cracks_floor.png" id="2_cracks_floor"]
+[ext_resource type="Texture2D" path="res://assets/tiles/Objects.png" id="3_objects"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_walls_floor"]
 texture = ExtResource("1_walls_floor")
 0:0/0 = 0
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 1:0/0 = 0
-1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
-1:3/0 = 0
-1:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
-1:6/0 = 0
-1:10/0 = 0
-1:22/0 = 0
-0:22/0 = 0
+2:0/0 = 0
+3:0/0 = 0
 4:0/0 = 0
-4:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
-0:3/0 = 0
-0:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
-4:3/0 = 0
-4:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+0:1/0 = 0
+0:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+1:1/0 = 0
+1:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:1/0 = 0
+2:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+3:1/0 = 0
+3:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+4:1/0 = 0
+4:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_cracks"]
 texture = ExtResource("2_cracks_floor")
@@ -32,12 +31,12 @@ texture = ExtResource("2_cracks_floor")
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_objects"]
 texture = ExtResource("3_objects")
 0:0/0 = 0
-2:4/0 = 0
-2:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
-6:4/0 = 0
-6:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
-12:4/0 = 0
-22:4/0 = 0
+1:0/0 = 0
+1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:0/0 = 0
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+3:0/0 = 0
+4:0/0 = 0
 
 [resource]
 tile_size = Vector2i(16, 16)

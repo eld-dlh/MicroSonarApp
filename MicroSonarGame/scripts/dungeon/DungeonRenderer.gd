@@ -11,22 +11,26 @@ const SOURCE_WALLS_FLOOR := 0
 const SOURCE_CRACKS := 1
 const SOURCE_OBJECTS := 2
 
-const TILE_FLOOR_ROOM := Vector2i(1, 6)
-const TILE_FLOOR_CORRIDOR := Vector2i(1, 10)
-const TILE_FLOOR_BRICK := Vector2i(1, 22)
-const TILE_FLOOR_VARIANT := Vector2i(0, 22)
-const TILE_WALL_FACE := Vector2i(1, 3)
-const TILE_WALL_TOP := Vector2i(1, 0)
+const TILE_FLOOR_ROOM := Vector2i(0, 0)
+const TILE_FLOOR_CORRIDOR := Vector2i(1, 0)
+const TILE_FLOOR_BRICK := Vector2i(3, 0)
+const TILE_FLOOR_VARIANT := Vector2i(2, 0)
+const TILE_WALL_FACE := Vector2i(1, 1)
+const TILE_WALL_TOP := Vector2i(0, 1)
+const TILE_WALL_EDGE_LEFT := Vector2i(3, 1)
+const TILE_WALL_EDGE_RIGHT := Vector2i(4, 1)
+const TILE_WALL_CORNER_LEFT := Vector2i(3, 1)
+const TILE_WALL_CORNER_RIGHT := Vector2i(4, 1)
 const TILE_EXIT_STAIRS := Vector2i(0, 0)
 
 const TAG_TO_TILE: Dictionary = {
 	"crack": [SOURCE_CRACKS, Vector2i(0, 0)],
 	"crack_1": [SOURCE_CRACKS, Vector2i(1, 0)],
 	"crack_2": [SOURCE_CRACKS, Vector2i(2, 0)],
-	"sack": [SOURCE_OBJECTS, Vector2i(12, 4)],
-	"crate": [SOURCE_OBJECTS, Vector2i(2, 4)],
-	"barrel": [SOURCE_OBJECTS, Vector2i(6, 4)],
-	"crystal": [SOURCE_OBJECTS, Vector2i(22, 4)],
+	"sack": [SOURCE_OBJECTS, Vector2i(3, 0)],
+	"crate": [SOURCE_OBJECTS, Vector2i(1, 0)],
+	"barrel": [SOURCE_OBJECTS, Vector2i(2, 0)],
+	"crystal": [SOURCE_OBJECTS, Vector2i(4, 0)],
 }
 
 # The themes describe a provisional visual mood only. They do not represent
@@ -112,14 +116,14 @@ func _wall_tile_for_cell(cell: Vector2i, floor_cells: Dictionary) -> Vector2i:
 
 	if below:
 		if left != right:
-			return Vector2i(0, 3) if left else Vector2i(4, 3)
+			return TILE_WALL_EDGE_LEFT if left else TILE_WALL_EDGE_RIGHT
 		return TILE_WALL_FACE
 	if right:
-		return Vector2i(0, 3)
+		return TILE_WALL_EDGE_LEFT
 	if left:
-		return Vector2i(4, 3)
+		return TILE_WALL_EDGE_RIGHT
 	if below_left != below_right:
-		return Vector2i(4, 0) if below_left else Vector2i(0, 0)
+		return TILE_WALL_CORNER_RIGHT if below_left else TILE_WALL_CORNER_LEFT
 	return TILE_WALL_TOP
 
 func _place_tag(cell: Vector2i, tag: String) -> void:

@@ -12,8 +12,8 @@ signal player_died()
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-const IDLE_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_Idle_with_shadow.png"
-const WALK_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_Walk_with_shadow.png"
+const IDLE_SHEET_PATH: String = "res://assets/characters/player/CustomHero/Idle.png"
+const WALK_SHEET_PATH: String = "res://assets/characters/player/CustomHero/Walk.png"
 const FRAME_SIZE: Vector2i = Vector2i(64, 64)
 const DIR_ROW_NAMES: Array[String] = ["down", "left", "right", "up"]
 const FOOTSTEP_SPACING: float = 27.0
@@ -101,9 +101,9 @@ func _setup_animations() -> void:
 	var idle_tex: Texture2D = load(IDLE_SHEET_PATH)
 	var walk_tex: Texture2D = load(WALK_SHEET_PATH)
 	if idle_tex != null:
-		_add_sheet_rows(frames, "idle", idle_tex, 12, 8.0)
+		_add_sheet_rows(frames, "idle", idle_tex, 4, 6.0)
 	if walk_tex != null:
-		_add_sheet_rows(frames, "walk", walk_tex, 6, 10.0)
+		_add_sheet_rows(frames, "walk", walk_tex, 4, 8.0)
 
 	sprite.sprite_frames = frames
 	if frames.has_animation("idle_down"):
