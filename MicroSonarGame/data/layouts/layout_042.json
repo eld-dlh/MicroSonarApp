@@ -1,0 +1,53 @@
+{
+  "id": "dampened_042_asymmetric_residence",
+  "index": 42,
+  "style": "DAMPENED",
+  "visual_theme": "dampened",
+  "obstacle_style": "organic",
+  "size_tier": "small",
+  "shape_archetype": "asymmetric_residence",
+  "real_room_reference": "Multi-room residential floorplan (foyer, living room, kitchen, bedrooms)",
+  "corridor_width": 2,
+  "loop_count": 0,
+  "width": 24,
+  "height": 17,
+  "room_count": 5,
+  "avg_room_area": 27.0,
+  "aspect_ratio": 1.41,
+  "grid": [
+    "########   ########     ",
+    "#......#####......#     ",
+    "#.,.............K.#     ",
+    "#.B.E...........K.#     ",
+    "#......###........#     ",
+    "######## #..#######     ",
+    "         #..#           ",
+    "         #..#           ",
+    "       ###..####        ",
+    "       #.......# #######",
+    " #######....B..###.....#",
+    "##...........C.........#",
+    "#....................K.#",
+    "#.....##.....,.###.,...#",
+    "#..S..##.......# #.....#",
+    "#.....########## #######",
+    "#######                 "
+  ],
+  "rooms": [
+    [1, 12, 5, 4],
+    [8, 9, 7, 6],
+    [18, 10, 5, 5],
+    [1, 1, 6, 4],
+    [12, 1, 6, 4]
+  ],
+  "corridors": [
+    [2, 11, 2, 4],
+    [2, 11, 10, 2],
+    [10, 11, 2, 2],
+    [10, 11, 11, 2],
+    [10, 2, 2, 11],
+    [3, 2, 9, 2],
+    [10, 2, 2, 11],
+    [10, 2, 6, 2]
+  ]
+}

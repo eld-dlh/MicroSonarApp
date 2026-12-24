@@ -1,0 +1,47 @@
+{
+  "id": "dampened_044_subterranean_vault_chain",
+  "index": 44,
+  "style": "DAMPENED",
+  "visual_theme": "dampened",
+  "obstacle_style": "organic",
+  "size_tier": "small",
+  "shape_archetype": "subterranean_vault_chain",
+  "real_room_reference": "Escalating room-size chain from tiny airlock to wide main vault",
+  "corridor_width": 2,
+  "loop_count": 0,
+  "width": 32,
+  "height": 14,
+  "room_count": 4,
+  "avg_room_area": 32.5,
+  "aspect_ratio": 2.29,
+  "grid": [
+    "       #######                  ",
+    "       #.....######             ",
+    "       #..KK......#   ##########",
+    "       #..........#   #........#",
+    "###### #.....###..#   #....B...#",
+    "#....####..### #..#####...,B.K.#",
+    "#..........#   #...............#",
+    "#..S.......# ###...........E.B.#",
+    "#....####### #......###........#",
+    "######       #...CC.# #........#",
+    "             #......# #........#",
+    "             #......# ##########",
+    "             #......#           ",
+    "             ########           "
+  ],
+  "rooms": [
+    [1, 5, 4, 4],
+    [8, 1, 5, 4],
+    [14, 8, 6, 5],
+    [23, 3, 8, 8]
+  ],
+  "corridors": [
+    [2, 6, 9, 2],
+    [9, 2, 2, 6],
+    [9, 2, 9, 2],
+    [16, 2, 2, 9],
+    [16, 6, 2, 5],
+    [16, 6, 12, 2]
+  ]
+}

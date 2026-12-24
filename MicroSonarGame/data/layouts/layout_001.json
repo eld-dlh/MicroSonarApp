@@ -1,0 +1,50 @@
+{
+  "id": "reflective_001_compact_studio_box",
+  "index": 1,
+  "style": "REFLECTIVE",
+  "visual_theme": "reflective",
+  "obstacle_style": "geometric",
+  "size_tier": "small",
+  "shape_archetype": "compact_studio_box",
+  "real_room_reference": "Compact studio apartment / single hard-walled vestibule",
+  "corridor_width": 2,
+  "loop_count": 1,
+  "width": 21,
+  "height": 15,
+  "room_count": 4,
+  "avg_room_area": 34.5,
+  "aspect_ratio": 1.4,
+  "grid": [
+    "########     ########",
+    "#......#######......#",
+    "#...X..........X....#",
+    "#.X..............S..#",
+    "#......#######.,....#",
+    "#......#     #......#",
+    "###..###     ##..####",
+    "###..###    ###..####",
+    "#......#    #.......#",
+    "#....B.######.......#",
+    "#.C...........C.....#",
+    "#...E............C..#",
+    "#......######.C.....#",
+    "#......#    #.......#",
+    "########    #########"
+  ],
+  "rooms": [
+    [14, 1, 6, 5],
+    [1, 1, 6, 5],
+    [1, 8, 6, 6],
+    [13, 8, 7, 6]
+  ],
+  "corridors": [
+    [16, 2, 2, 2],
+    [3, 2, 15, 2],
+    [3, 2, 2, 10],
+    [3, 10, 2, 2],
+    [3, 10, 2, 2],
+    [3, 10, 14, 2],
+    [15, 2, 2, 10],
+    [15, 2, 3, 2]
+  ]
+}

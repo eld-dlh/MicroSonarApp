@@ -1,0 +1,47 @@
+{
+  "id": "dampened_026_compact_studio_box",
+  "index": 26,
+  "style": "DAMPENED",
+  "visual_theme": "dampened",
+  "obstacle_style": "organic",
+  "size_tier": "small",
+  "shape_archetype": "compact_studio_box",
+  "real_room_reference": "Compact studio apartment / single hard-walled vestibule",
+  "corridor_width": 2,
+  "loop_count": 0,
+  "width": 20,
+  "height": 14,
+  "room_count": 4,
+  "avg_room_area": 22.0,
+  "aspect_ratio": 1.43,
+  "grid": [
+    "######      ########",
+    "#....########......#",
+    "#..............K.B.#",
+    "#..S...............#",
+    "#....########......#",
+    "#....#      ###..###",
+    "######        #..#  ",
+    "              #..#  ",
+    "#######     ###..###",
+    "#.....#######......#",
+    "#................K.#",
+    "#..E.............K.#",
+    "#.....#######......#",
+    "#######     ########"
+  ],
+  "rooms": [
+    [1, 1, 4, 5],
+    [13, 1, 6, 4],
+    [13, 9, 6, 4],
+    [1, 9, 5, 4]
+  ],
+  "corridors": [
+    [2, 2, 15, 2],
+    [15, 2, 2, 2],
+    [15, 2, 2, 10],
+    [15, 10, 2, 2],
+    [2, 10, 15, 2],
+    [2, 10, 2, 2]
+  ]
+}

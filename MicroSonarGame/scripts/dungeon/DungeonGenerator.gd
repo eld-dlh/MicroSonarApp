@@ -15,6 +15,9 @@ signal generation_finished(room_count: int, corridor_count: int)
 # Exports
 # ---------------------------------------------------------------------------
 @export var renderer: DungeonRenderer = null
+@export var use_preset_layouts: bool = true
+@export var preferred_size_tier: String = ""
+@export var preferred_shape_archetype: String = ""
 
 # ---------------------------------------------------------------------------
 # Internal state
@@ -29,6 +32,16 @@ var _profile: DungeonProfile = null
 
 ## Build abstract dungeon layout data without touching any rendering nodes.
 func build_map_data(profile: DungeonProfile) -> DungeonMapData:
+	if use_preset_layouts:
+		var preset_data: DungeonMapData = LayoutLoader.build_map_data_for_profile(
+			profile,
+			preferred_size_tier,
+			preferred_shape_archetype
+		)
+		if preset_data != null:
+			_last_map_data = preset_data
+			return preset_data
+
 	var data := DungeonMapData.new()
 	data.seed_value = profile.random_seed
 	data.width = RoomGenerator.MAP_WIDTH
