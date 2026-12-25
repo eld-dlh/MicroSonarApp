@@ -37,11 +37,11 @@ AudioManager="*res://scripts/managers/AudioManager.gd"
 
 [display]
 
-window/size/viewport_width=1080
-window/size/viewport_height=1920
+window/size/viewport_width=1920
+window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=1
+window/handheld/orientation=0
 
 [editor_plugins]
 
@@ -91,3 +91,4 @@ move_down={
 
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="mobile"
+environment/defaults/default_clear_color=Color(0.05, 0.05, 0.08, 1)

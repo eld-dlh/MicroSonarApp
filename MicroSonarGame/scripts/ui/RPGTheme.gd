@@ -13,7 +13,7 @@ const CHARACTER_PANEL_PATH: String = "res://assets/ui/character_panel.png"
 const WIN_LOOSE_PATH: String = "res://assets/ui/Win_loose.png"
 const CRAFT_SHEET_PATH: String = "res://assets/ui/Craft.png"
 const ICONS_SHEET_PATH: String = "res://assets/ui/Icons.png"
-const DUNGEON_TILES_PATH: String = "res://assets/tiles/walls_floor.png"
+const DUNGEON_TILES_PATH: String = "res://assets/dungeon_tileset/pixel_dungeon/Tiled_files/walls_floor.png"
 
 # Exact palette sampled from assets/ui/Inventory.png and Main_menu.png
 const COLOR_PARCHMENT := Color8(229, 214, 161, 255)      # #e5d6a1
@@ -216,7 +216,7 @@ static func add_dungeon_backdrop(parent: Control, tint: Color = Color(0.32, 0.34
 	if existing != null:
 		existing.modulate = tint
 		return existing
-	var floor_tex := make_atlas(DUNGEON_TILES_PATH, Rect2(0, 0, 16, 16))
+	var floor_tex := make_atlas(DUNGEON_TILES_PATH, Rect2(192, 224, 16, 16))
 	if floor_tex == null:
 		return null
 	var bg := TextureRect.new()

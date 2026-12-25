@@ -24,10 +24,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -240.0
-offset_top = -310.0
-offset_right = 240.0
-offset_bottom = 310.0
+offset_left = -250.0
+offset_top = -340.0
+offset_right = 250.0
+offset_bottom = 340.0
 
 [node name="VBox" type="VBoxContainer" parent="."]
 layout_mode = 1
@@ -36,10 +36,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -190.0
-offset_top = -260.0
-offset_right = 190.0
-offset_bottom = 270.0
+offset_left = -200.0
+offset_top = -290.0
+offset_right = 200.0
+offset_bottom = 290.0
 alignment = 1
 theme_override_constants/separation = 14
 
@@ -51,9 +51,13 @@ theme_override_font_sizes/font_size = 38
 
 [node name="ResumeButton" type="Button" parent="VBox"]
 layout_mode = 2
-custom_minimum_size = Vector2(340, 64)
+custom_minimum_size = Vector2(340, 60)
 text = "Resume"
 name = "ResumeButton"
+
+[node name="ShowTouchControlsButton" type="CheckButton" parent="VBox"]
+layout_mode = 2
+text = "Show on-screen controls"
 
 [node name="AudioSettingsLabel" type="Label" parent="VBox"]
 layout_mode = 2

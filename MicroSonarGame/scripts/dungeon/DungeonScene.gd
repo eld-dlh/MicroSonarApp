@@ -7,10 +7,13 @@ extends Node2D
 @onready var generator: DungeonGenerator = $DungeonGenerator
 @onready var resource_spawner: ResourceSpawner = $ResourceSpawner
 @onready var resources_container: Node2D = $Resources
+@onready var dungeon_modulate: CanvasModulate = get_node_or_null("DungeonModulate")
+@onready var atmosphere: Node2D = get_node_or_null("Atmosphere")
 @onready var exit_portal: Area2D = $ExitPortal
 @onready var hud_label: Label = $UI/SafeArea/Content/HUDLabel
 @onready var debug_panel: PanelContainer = $UI/SafeArea/Content/DebugPanel
 @onready var debug_label: Label = $UI/SafeArea/Content/DebugPanel/DebugLabel
+@onready var objective_panel: PanelContainer = $UI/SafeArea/Content/ObjectivePanel
 @onready var inventory_label: Label = $UI/SafeArea/Content/InventoryLabel
 @onready var story_title_label: Label = $UI/SafeArea/Content/ObjectivePanel/VBox/StoryTitleLabel
 @onready var story_text_label: Label = $UI/SafeArea/Content/ObjectivePanel/VBox/StoryTextLabel
@@ -31,6 +34,12 @@ var _exit_locked: bool = false
 
 func _ready() -> void:
 	RPGTheme.apply_to($UI/SafeArea/Content)
+	_style_dungeon_ui()
+	call_deferred("_layout_dungeon_ui")
+	$UI/SafeArea/Content.resized.connect(_layout_dungeon_ui)
+	var mobile_controls := get_node_or_null("UI/SafeArea/Content/MobileDungeonControls")
+	if mobile_controls != null and mobile_controls.has_signal("controls_visibility_changed"):
+		mobile_controls.controls_visibility_changed.connect(func(_shown): _layout_dungeon_ui.call_deferred())
 	_profile = _get_profile_from_params()
 
 	generator.generation_finished.connect(_on_generation_finished)
@@ -102,6 +111,8 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 
 	if resource_spawner != null and resources_container != null:
 		resource_spawner.spawn_for_dungeon(map_data, _profile, resources_container, map_data.seed_value)
+	if atmosphere != null:
+		atmosphere.populate(map_data, _profile, dungeon_modulate, map_data.seed_value, resources_container)
 
 	hud_label.text = "%s  |  Seed: %d  |  Rooms: %d" % [
 		_profile.environment_label if _profile else "Dungeon",
@@ -110,6 +121,7 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	]
 	if _profile != null:
 		debug_label.text = "%s\nNotes: %s" % [_profile.describe(), _profile.quality_notes]
+	_layout_dungeon_ui.call_deferred()
 	print("[DungeonScene] Player at %s (cell %s), Exit at %s (cell %s)" % [
 		entrance_px, map_data.entrance_cell, exit_px, map_data.exit_cell
 	])
@@ -136,6 +148,7 @@ func _update_inventory_label() -> void:
 	var inv: Node = get_node_or_null("/root/InventoryManager")
 	if inv == null or (inv.items.is_empty() and inv.crafted_items.is_empty()):
 		inventory_label.text = "Inventory: (empty) — [E] Collect | [C] Craft"
+		_layout_dungeon_ui.call_deferred()
 		return
 	var mat_parts: Array[String] = []
 	for item_id in inv.items:
@@ -151,6 +164,7 @@ func _update_inventory_label() -> void:
 	if not craft_parts.is_empty():
 		text += "  |  Crafted: " + ", ".join(craft_parts)
 	inventory_label.text = text
+	_layout_dungeon_ui.call_deferred()
 
 func _on_objective_updated(_qid: String, _oid: String, _prog: int, _total: int) -> void:
 	_update_objective_ui()
@@ -168,10 +182,11 @@ func _update_objective_ui() -> void:
 		return
 	if sm.is_story_complete:
 		story_title_label.text = "Story Complete"
-		story_text_label.text = "All placeholder acoustic milestones stabilized."
+		story_text_label.text = "All forge milestones completed!"
 		objective_label.text = "No active objective."
 		submit_obj_btn.disabled = true
 		submit_obj_btn.text = "Completed"
+		_layout_dungeon_ui.call_deferred()
 		return
 	var stage: Dictionary = sm.get_current_stage()
 	story_title_label.text = "Stage %d: %s" % [sm.current_stage_index + 1, stage.get("title", "")]
@@ -187,6 +202,7 @@ func _update_objective_ui() -> void:
 		var ready: bool = qm.is_objective_ready()
 		submit_obj_btn.disabled = not ready
 		submit_obj_btn.text = "Complete Objective" if ready else "In Progress (%d/%d)" % [mini(prog, req), req]
+	_layout_dungeon_ui.call_deferred()
 
 func _cell_to_world_center(cell: Vector2i) -> Vector2:
 	return Vector2(cell.x * TILE_SIZE + TILE_SIZE * 0.5, cell.y * TILE_SIZE + TILE_SIZE * 0.5)
@@ -204,3 +220,108 @@ func _get_profile_from_params() -> DungeonProfile:
 		if data != null:
 			return DungeonProfile.from_acoustic_data(data)
 	return DungeonProfile.default_profile()
+
+func _style_dungeon_ui() -> void:
+	if hud_label != null:
+		hud_label.add_theme_stylebox_override("normal", RPGTheme.create_dark_panel_style(RPGTheme.COLOR_WOOD_MID, 14.0, 8.0))
+		hud_label.add_theme_color_override("font_color", RPGTheme.COLOR_INK_LIGHT)
+		hud_label.add_theme_constant_override("outline_size", 0)
+	if inventory_label != null:
+		inventory_label.add_theme_stylebox_override("normal", RPGTheme.create_dark_panel_style(RPGTheme.COLOR_WOOD_MID, 14.0, 8.0))
+		inventory_label.add_theme_color_override("font_color", RPGTheme.COLOR_INK_LIGHT)
+		inventory_label.add_theme_constant_override("outline_size", 0)
+		inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if debug_panel != null:
+		debug_panel.add_theme_stylebox_override("panel", RPGTheme.create_dark_panel_style(RPGTheme.COLOR_ECHO_CYAN, 16.0, 12.0))
+	if debug_label != null:
+		debug_label.add_theme_color_override("font_color", RPGTheme.COLOR_INK_LIGHT)
+		debug_label.add_theme_constant_override("outline_size", 0)
+	if objective_panel != null:
+		objective_panel.add_theme_stylebox_override("panel", RPGTheme.create_parchment_panel_style(18.0, 14.0))
+	if story_title_label != null:
+		story_title_label.add_theme_color_override("font_color", RPGTheme.COLOR_WOOD_DARK)
+		story_title_label.add_theme_constant_override("outline_size", 0)
+	if story_text_label != null:
+		story_text_label.add_theme_color_override("font_color", RPGTheme.COLOR_INK_DARK)
+		story_text_label.add_theme_constant_override("outline_size", 0)
+	if objective_label != null:
+		objective_label.add_theme_color_override("font_color", RPGTheme.COLOR_EMERALD_DARK)
+		objective_label.add_theme_constant_override("outline_size", 0)
+	var exit_label := get_node_or_null("ExitPortal/ExitLabel") as Label
+	if exit_label != null:
+		var rpg_font: Font = RPGTheme.get_font()
+		if rpg_font != null:
+			exit_label.add_theme_font_override("font", rpg_font)
+		var exit_sb := RPGTheme.create_dark_panel_style(RPGTheme.COLOR_ECHO_CYAN, 10.0, 4.0)
+		exit_sb.border_width_left = 2
+		exit_sb.border_width_top = 2
+		exit_sb.border_width_right = 2
+		exit_sb.border_width_bottom = 2
+		exit_label.add_theme_stylebox_override("normal", exit_sb)
+		exit_label.add_theme_color_override("font_color", RPGTheme.COLOR_ECHO_CYAN)
+		exit_label.add_theme_constant_override("outline_size", 0)
+		exit_label.scale = Vector2(1.0 / 3.0, 1.0 / 3.0)
+		exit_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		var unshaded := CanvasItemMaterial.new()
+		unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		exit_label.material = unshaded
+		exit_label.reset_size()
+		var exit_sz: Vector2 = exit_label.get_combined_minimum_size()
+		exit_label.size = exit_sz
+		exit_label.position = Vector2(-exit_sz.x * 0.5 * exit_label.scale.x, -12.0 - exit_sz.y * exit_label.scale.y)
+
+func _layout_dungeon_ui() -> void:
+	var buttons: Array[Button] = [pause_btn, regen_btn, craft_btn, debug_btn]
+	var right_cursor: float = -10.0
+	var top_y: float = 10.0
+	var max_btn_h: float = 0.0
+	for btn in buttons:
+		if btn == null:
+			continue
+		var min_sz: Vector2 = btn.get_combined_minimum_size()
+		var w: float = maxf(min_sz.x, 110.0)
+		var h: float = maxf(min_sz.y, 48.0)
+		max_btn_h = maxf(max_btn_h, h)
+		btn.anchor_left = 1.0
+		btn.anchor_right = 1.0
+		btn.offset_right = right_cursor
+		btn.offset_left = right_cursor - w
+		btn.offset_top = top_y
+		btn.offset_bottom = top_y + h
+		right_cursor = btn.offset_left - 12.0
+
+	var panel_top: float = top_y + max_btn_h + 14.0
+	if objective_panel != null:
+		objective_panel.anchor_left = 1.0
+		objective_panel.anchor_right = 1.0
+		objective_panel.offset_left = -480.0
+		objective_panel.offset_right = -10.0
+		objective_panel.offset_top = panel_top
+		var obj_h: float = maxf(objective_panel.get_combined_minimum_size().y, 180.0)
+		objective_panel.offset_bottom = panel_top + obj_h
+	if debug_panel != null:
+		debug_panel.offset_left = 10.0
+		debug_panel.offset_right = 620.0
+		debug_panel.offset_top = panel_top
+		var dbg_h: float = maxf(debug_panel.get_combined_minimum_size().y, 180.0)
+		debug_panel.offset_bottom = panel_top + dbg_h
+	if hud_label != null:
+		var hud_sz: Vector2 = hud_label.get_combined_minimum_size()
+		hud_label.offset_top = top_y
+		hud_label.offset_bottom = top_y + maxf(hud_sz.y, 42.0)
+		var content_w: float = $UI/SafeArea/Content.size.x
+		if content_w > 0.0:
+			var max_hud_right: float = maxf(240.0, content_w + right_cursor - 12.0)
+			hud_label.offset_right = minf(maxf(hud_sz.x + 8.0, 420.0), max_hud_right)
+	if inventory_label != null:
+		var mobile_controls := get_node_or_null("UI/SafeArea/Content/MobileDungeonControls") as Control
+		var touch_active: bool = mobile_controls != null and mobile_controls.visible
+		var inv_left: float = 282.0 if touch_active else 10.0
+		var content_w: float = $UI/SafeArea/Content.size.x
+		var max_right: float = (content_w - (200.0 if touch_active else 10.0)) if content_w > 0.0 else 1660.0
+		var max_w: float = maxf(240.0, max_right - inv_left)
+		inventory_label.offset_left = inv_left
+		inventory_label.offset_right = inv_left + max_w
+		var inv_sz: Vector2 = inventory_label.get_combined_minimum_size()
+		inventory_label.offset_bottom = -10.0
+		inventory_label.offset_top = -10.0 - maxf(inv_sz.y, 42.0)

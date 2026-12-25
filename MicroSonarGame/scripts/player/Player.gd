@@ -14,6 +14,7 @@ signal player_died()
 # ---------------------------------------------------------------------------
 const IDLE_SHEET_PATH: String = "res://assets/characters/player/CustomHero/Idle.png"
 const WALK_SHEET_PATH: String = "res://assets/characters/player/CustomHero/Walk.png"
+const ATMOSPHERE_SCRIPT := preload("res://scripts/dungeon/DungeonAtmosphere.gd")
 const FRAME_SIZE: Vector2i = Vector2i(64, 64)
 const DIR_ROW_NAMES: Array[String] = ["down", "left", "right", "up"]
 const FOOTSTEP_SPACING: float = 27.0
@@ -37,14 +38,25 @@ func _ready() -> void:
 	health = max_health
 	add_to_group("player")
 	_setup_animations()
+	_setup_torch_light()
 	print("[Player] Spawned — health: %d/%d  speed: %.0f" % [health, max_health, speed])
+
+func _setup_torch_light() -> void:
+	var light := PointLight2D.new()
+	light.name = "TorchLight"
+	light.texture = ATMOSPHERE_SCRIPT.create_radial_light_texture()
+	light.color = Color(1.0, 0.84, 0.60, 1.0)
+	light.energy = 0.85
+	light.texture_scale = 2.6
+	light.position = Vector2(0.0, -4.0)
+	add_child(light)
 
 func _physics_process(_delta: float) -> void:
 	var direction := _read_input()
 	velocity = direction * speed
-	var previous_position: Vector2 = global_position
-	move_and_slide()
 	if direction != Vector2.ZERO:
+		var previous_position: Vector2 = global_position
+		move_and_slide()
 		_footstep_distance += previous_position.distance_to(global_position)
 		if _footstep_distance >= FOOTSTEP_SPACING:
 			_footstep_distance = fmod(_footstep_distance, FOOTSTEP_SPACING)

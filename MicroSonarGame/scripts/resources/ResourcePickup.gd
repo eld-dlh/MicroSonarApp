@@ -21,6 +21,7 @@ func _ready() -> void:
 	body_exited.connect(_on_body_exited)
 	if prompt_label != null:
 		prompt_label.visible = false
+		_style_prompt_label()
 	_apply_material_visuals()
 
 func setup(mat: MaterialData, qty: int) -> void:
@@ -38,7 +39,36 @@ func _apply_material_visuals() -> void:
 		if tex != null and sprite != null:
 			sprite.texture = tex
 		if prompt_label != null:
-			prompt_label.text = "[E] / Collect: %s x%d" % [_material.display_name, quantity]
+			prompt_label.text = "[E] %s x%d" % [_material.display_name, quantity]
+			_center_prompt_label()
+
+func _style_prompt_label() -> void:
+	var font: Font = RPGTheme.get_font()
+	if font != null:
+		prompt_label.add_theme_font_override("font", font)
+	var sb := RPGTheme.create_dark_panel_style(RPGTheme.COLOR_GOLD, 12.0, 5.0)
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	prompt_label.add_theme_stylebox_override("normal", sb)
+	prompt_label.add_theme_color_override("font_color", RPGTheme.COLOR_INK_LIGHT)
+	prompt_label.add_theme_constant_override("outline_size", 0)
+	prompt_label.add_theme_font_size_override("font_size", 24)
+	prompt_label.scale = Vector2(1.0 / 3.0, 1.0 / 3.0)
+	prompt_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var unshaded := CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	prompt_label.material = unshaded
+	_center_prompt_label()
+
+func _center_prompt_label() -> void:
+	if prompt_label == null:
+		return
+	prompt_label.reset_size()
+	var sz: Vector2 = prompt_label.get_combined_minimum_size()
+	prompt_label.size = sz
+	prompt_label.position = Vector2(-sz.x * 0.5 * prompt_label.scale.x, -16.0 - sz.y * prompt_label.scale.y)
 
 func collect() -> bool:
 	if _is_collected or is_queued_for_deletion() or material_id.is_empty() or quantity <= 0:

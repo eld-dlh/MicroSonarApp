@@ -1,4 +1,4 @@
-## Converts abstract dungeon cells into the supplied pixel-art atlas.
+## Converts abstract dungeon cells into the pixel-dungeon TileSet atlas.
 ## Visual only: this class does not inspect acoustic data or alter map topology.
 class_name DungeonRenderer
 extends Node
@@ -11,26 +11,37 @@ const SOURCE_WALLS_FLOOR := 0
 const SOURCE_CRACKS := 1
 const SOURCE_OBJECTS := 2
 
-const TILE_FLOOR_ROOM := Vector2i(0, 0)
-const TILE_FLOOR_CORRIDOR := Vector2i(1, 0)
-const TILE_FLOOR_BRICK := Vector2i(3, 0)
-const TILE_FLOOR_VARIANT := Vector2i(2, 0)
-const TILE_WALL_FACE := Vector2i(1, 1)
-const TILE_WALL_TOP := Vector2i(0, 1)
-const TILE_WALL_EDGE_LEFT := Vector2i(3, 1)
-const TILE_WALL_EDGE_RIGHT := Vector2i(4, 1)
-const TILE_WALL_CORNER_LEFT := Vector2i(3, 1)
-const TILE_WALL_CORNER_RIGHT := Vector2i(4, 1)
-const TILE_EXIT_STAIRS := Vector2i(0, 0)
+const TILE_FLOOR_ROOM := Vector2i(2, 8)
+const TILE_FLOOR_CORRIDOR := Vector2i(12, 14)
+const TILE_FLOOR_BRICK := Vector2i(9, 13)
+const TILE_FLOOR_VARIANT := Vector2i(7, 13)
+
+const TILE_WALL_FACE := Vector2i(2, 5)
+const TILE_WALL_TOP := Vector2i(2, 4)
+const TILE_WALL_EDGE_LEFT := Vector2i(1, 4)
+const TILE_WALL_EDGE_RIGHT := Vector2i(3, 4)
+const TILE_WALL_CORNER_LEFT := Vector2i(1, 5)
+const TILE_WALL_CORNER_RIGHT := Vector2i(3, 5)
+
+const TILE_EXIT_STAIRS := Vector2i(1, 1)
+
+const ROOM_CRACK_TILES: Dictionary = {
+	"crack": Vector2i(7, 13),
+	"crack_1": Vector2i(8, 13),
+	"crack_2": Vector2i(9, 13),
+}
+
+const CORRIDOR_CRACK_TILES: Dictionary = {
+	"crack": Vector2i(0, 12),
+	"crack_1": Vector2i(2, 12),
+	"crack_2": Vector2i(4, 12),
+}
 
 const TAG_TO_TILE: Dictionary = {
-	"crack": [SOURCE_CRACKS, Vector2i(0, 0)],
-	"crack_1": [SOURCE_CRACKS, Vector2i(1, 0)],
-	"crack_2": [SOURCE_CRACKS, Vector2i(2, 0)],
-	"sack": [SOURCE_OBJECTS, Vector2i(3, 0)],
-	"crate": [SOURCE_OBJECTS, Vector2i(1, 0)],
-	"barrel": [SOURCE_OBJECTS, Vector2i(2, 0)],
-	"crystal": [SOURCE_OBJECTS, Vector2i(4, 0)],
+	"sack": [SOURCE_OBJECTS, Vector2i(13, 5)],
+	"crate": [SOURCE_OBJECTS, Vector2i(5, 5)],
+	"barrel": [SOURCE_OBJECTS, Vector2i(7, 5)],
+	"crystal": [SOURCE_OBJECTS, Vector2i(6, 7)],
 }
 
 # The themes describe a provisional visual mood only. They do not represent
@@ -81,33 +92,50 @@ func render(data: DungeonMapData) -> void:
 	# choices among existing floor stones.
 	for cell in data.floor_cells:
 		var in_room: bool = room_cells.has(cell)
+		var source_id := SOURCE_WALLS_FLOOR
 		var tile := TILE_FLOOR_ROOM if in_room else TILE_FLOOR_CORRIDOR
 		var hash_value: int = absi(cell.x * 92837111 + cell.y * 689287499 + data.seed_value)
 		var at_room_threshold := _touches_room_transition(cell, in_room, data.floor_cells, room_cells)
-		if at_room_threshold:
+		var decor_tag: String = str(data.decorations.get(cell, ""))
+		if cell != data.entrance_cell and cell != data.exit_cell and ROOM_CRACK_TILES.has(decor_tag):
+			if in_room:
+				tile = ROOM_CRACK_TILES[decor_tag]
+			else:
+				source_id = SOURCE_CRACKS
+				tile = CORRIDOR_CRACK_TILES[decor_tag]
+		elif at_room_threshold:
 			tile = TILE_FLOOR_BRICK
-		elif in_room and hash_value % 13 == 0:
+		elif in_room and hash_value % 11 == 0:
 			tile = TILE_FLOOR_VARIANT
-		elif not in_room and hash_value % 19 == 0:
-			tile = TILE_FLOOR_ROOM
-		floor_layer.set_cell(cell, SOURCE_WALLS_FLOOR, tile)
+		elif not in_room and hash_value % 17 == 0:
+			tile = Vector2i(11, 14)
+		floor_layer.set_cell(cell, source_id, tile)
 
 	# Select front, edge and corner pieces from the local floor mask. The map
 	# builder supplies a continuous eight-connected wall border around floors.
 	for cell in data.wall_cells:
-		wall_layer.set_cell(cell, SOURCE_WALLS_FLOOR, _wall_tile_for_cell(cell, data.floor_cells))
+		var w_tile := _wall_tile_for_cell(cell, data.floor_cells)
+		wall_layer.set_cell(cell, SOURCE_WALLS_FLOOR, w_tile)
+		if w_tile == TILE_WALL_FACE:
+			var whash: int = absi(cell.x * 374761393 + cell.y * 668265263 + data.seed_value)
+			if whash % 11 == 0:
+				decoration_layer.set_cell(cell, SOURCE_WALLS_FLOOR, Vector2i(1, 26) if (whash % 2 == 0) else Vector2i(2, 26))
 
 	# Decoration coordinates come from seeded map data, so the spawner can
 	# reserve those cells too. Keep entrance and exit cells clear.
 	for cell in data.decorations:
 		if cell != data.entrance_cell and cell != data.exit_cell:
-			_place_tag(cell, str(data.decorations[cell]))
+			_place_tag(cell, str(data.decorations[cell]), data.seed_value)
 	for cell in data.obstacles:
 		if cell != data.entrance_cell and cell != data.exit_cell:
-			_place_tag(cell, str(data.obstacles[cell]))
+			_place_tag(cell, str(data.obstacles[cell]), data.seed_value)
 
 	if not data.rooms.is_empty():
 		decoration_layer.set_cell(data.exit_cell, SOURCE_OBJECTS, TILE_EXIT_STAIRS)
+
+	floor_layer.update_internals()
+	wall_layer.update_internals()
+	decoration_layer.update_internals()
 
 func _touches_room_transition(cell: Vector2i, in_room: bool, floor_cells: Dictionary, room_cells: Dictionary) -> bool:
 	for dir in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -120,22 +148,27 @@ func _wall_tile_for_cell(cell: Vector2i, floor_cells: Dictionary) -> Vector2i:
 	var below: bool = floor_cells.has(cell + Vector2i.DOWN)
 	var left: bool = floor_cells.has(cell + Vector2i.LEFT)
 	var right: bool = floor_cells.has(cell + Vector2i.RIGHT)
-	var below_left: bool = floor_cells.has(cell + Vector2i(-1, 1))
-	var below_right: bool = floor_cells.has(cell + Vector2i(1, 1))
 
 	if below:
 		if left != right:
-			return TILE_WALL_EDGE_LEFT if left else TILE_WALL_EDGE_RIGHT
+			return TILE_WALL_CORNER_LEFT if left else TILE_WALL_CORNER_RIGHT
 		return TILE_WALL_FACE
-	if right:
-		return TILE_WALL_EDGE_LEFT
-	if left:
-		return TILE_WALL_EDGE_RIGHT
-	if below_left != below_right:
-		return TILE_WALL_CORNER_RIGHT if below_left else TILE_WALL_CORNER_LEFT
+	if left != right:
+		return TILE_WALL_EDGE_LEFT if left else TILE_WALL_EDGE_RIGHT
 	return TILE_WALL_TOP
 
-func _place_tag(cell: Vector2i, tag: String) -> void:
-	if TAG_TO_TILE.has(tag):
-		var spec: Array = TAG_TO_TILE[tag]
-		decoration_layer.set_cell(cell, int(spec[0]), spec[1])
+func _place_tag(cell: Vector2i, tag: String, seed_val: int = 0) -> void:
+	if not TAG_TO_TILE.has(tag):
+		return
+	var h: int = absi(cell.x * 1597334677 + cell.y * 3812015801 + seed_val)
+	if tag == "crate":
+		decoration_layer.set_cell(cell, SOURCE_OBJECTS, Vector2i(5, 5) if (h % 2 == 0) else Vector2i(6, 5))
+		return
+	if tag == "sack":
+		decoration_layer.set_cell(cell, SOURCE_OBJECTS, Vector2i(13, 5) if (h % 2 == 0) else Vector2i(16, 5))
+		return
+	if tag == "crystal":
+		decoration_layer.set_cell(cell, SOURCE_OBJECTS, Vector2i(6, 7) if (h % 3 != 0) else Vector2i(15, 1))
+		return
+	var spec: Array = TAG_TO_TILE[tag]
+	decoration_layer.set_cell(cell, int(spec[0]), spec[1])

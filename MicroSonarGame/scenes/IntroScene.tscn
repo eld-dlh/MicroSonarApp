@@ -40,20 +40,20 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -360.0
-offset_top = 240.0
-offset_right = 360.0
-offset_bottom = 780.0
+offset_left = -460.0
+offset_top = 60.0
+offset_right = 460.0
+offset_bottom = 620.0
 mouse_filter = 2
 alignment = 1
-theme_override_constants/separation = 26
+theme_override_constants/separation = 18
 
 [node name="ChapterLabel" type="Label" parent="PreviousStage/CenterVBox"]
 layout_mode = 2
 text = "PROLOGUE"
 horizontal_alignment = 1
 mouse_filter = 2
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 24
 
 [node name="TitleLabel" type="Label" parent="PreviousStage/CenterVBox"]
 layout_mode = 2
@@ -61,7 +61,7 @@ text = "THE ECHO SMITHY"
 horizontal_alignment = 1
 autowrap_mode = 3
 mouse_filter = 2
-theme_override_font_sizes/font_size = 54
+theme_override_font_sizes/font_size = 52
 
 [node name="PortraitFrame" type="PanelContainer" parent="PreviousStage/CenterVBox"]
 layout_mode = 2
@@ -70,7 +70,7 @@ mouse_filter = 2
 
 [node name="HeroPortrait" type="TextureRect" parent="PreviousStage/CenterVBox/PortraitFrame"]
 layout_mode = 2
-custom_minimum_size = Vector2(180, 180)
+custom_minimum_size = Vector2(160, 160)
 expand_mode = 1
 stretch_mode = 5
 mouse_filter = 2
@@ -89,15 +89,15 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 80.0
-offset_top = 120.0
-offset_right = -80.0
-offset_bottom = -140.0
+offset_left = 120.0
+offset_top = 80.0
+offset_right = -120.0
+offset_bottom = -120.0
 mouse_filter = 2
 
 [node name="TextVBox" type="VBoxContainer" parent="ChronicleLayer/TextContainer"]
 layout_mode = 2
-custom_minimum_size = Vector2(880, 0)
+custom_minimum_size = Vector2(1280, 0)
 mouse_filter = 2
 alignment = 1
 theme_override_constants/separation = 28
@@ -111,7 +111,7 @@ theme_override_font_sizes/font_size = 28
 
 [node name="StoryTextLabel" type="Label" parent="ChronicleLayer/TextContainer/TextVBox"]
 layout_mode = 2
-custom_minimum_size = Vector2(880, 0)
+custom_minimum_size = Vector2(1280, 0)
 text = ""
 horizontal_alignment = 1
 autowrap_mode = 3

@@ -19,10 +19,13 @@ scale = Vector2(0.4, 0.4)
 
 [node name="PromptLabel" type="Label" parent="."]
 visible = false
-offset_left = -44.0
-offset_top = -22.0
-offset_right = 44.0
-offset_bottom = -8.0
+z_index = 20
+offset_left = -60.0
+offset_top = -24.0
+offset_right = 180.0
+offset_bottom = 8.0
+scale = Vector2(0.333333, 0.333333)
+texture_filter = 2
 text = "[E] Collect"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 24
