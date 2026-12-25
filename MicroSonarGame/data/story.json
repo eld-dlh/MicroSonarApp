@@ -1,10 +1,47 @@
 {
-  "_description": "Continuous linear storyline and objective sequence for MicroSonarGame.",
+  "_description": "Continuous linear storyline, intro dialogue, and objective sequence for MicroSonarGame.",
+  "intro_dialogue": [
+    {
+      "speaker": "Chronicle",
+      "portrait": "",
+      "text": "Beneath the quiet surface lie vaults carved by forgotten builders—sealed behind walls that answer only to sound."
+    },
+    {
+      "speaker": "Echo Seeker",
+      "portrait": "hero",
+      "text": "My Echo Resonator is tuned. One pulse reveals how the room speaks back."
+    },
+    {
+      "speaker": "Echo Seeker",
+      "portrait": "hero",
+      "text": "Sharp echoes carve tight stone halls; soft rooms twist into dampened tunnels. Every place shapes a new dungeon."
+    },
+    {
+      "speaker": "Echo Seeker",
+      "portrait": "hero",
+      "text": "Gather shards, forge relics at the bench, and calm the Harmonic Core deep below."
+    }
+  ],
   "stages": [
     {
       "stage_id": "step_1_gather_stone",
       "title": "First Echo",
       "story_text": "Your scanner picks up faint structural echoes. Gather raw stone to calibrate your pack.",
+      "environment_hint": "Look for Stone Shards along reachable chamber floors.",
+      "dialogue_lines": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "The Resonator caught a faint return. Before going deeper, I need raw stone to steady my pack."
+        }
+      ],
+      "outro_dialogue": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "Solid stone. The pack holds steady—now I hear a stronger pulse beyond the hall."
+        }
+      ],
       "objective": {
         "id": "obj_gather_stone",
         "type": "collect_material",
@@ -17,6 +54,21 @@
       "stage_id": "step_2_craft_prism",
       "title": "Focusing the Signal",
       "story_text": "The chambers hum with trapped sound. Craft and submit a Resonance Prism.",
+      "environment_hint": "Reflective halls yield extra Echo Quartz for crafting.",
+      "dialogue_lines": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "These walls ring like struck glass. A Resonance Prism will focus the echo into something clear."
+        }
+      ],
+      "outro_dialogue": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "The prism hums softly in my palm. Deeper passages just brightened on the trail."
+        }
+      ],
       "objective": {
         "id": "obj_craft_prism",
         "type": "submit_crafted",
@@ -29,6 +81,21 @@
       "stage_id": "step_3_craft_charm",
       "title": "Muffling the Static",
       "story_text": "Dampened corridors distort the return pulse. Craft and submit an Insulated Charm.",
+      "environment_hint": "Dampened tunnels often hold Damp Moss and Timber Scrap.",
+      "dialogue_lines": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "Soft walls swallow my signal—and slimes stir in the hush. An Insulated Charm will shield the return."
+        }
+      ],
+      "outro_dialogue": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "The static fades. Only the true heartbeat of the vault remains."
+        }
+      ],
       "objective": {
         "id": "obj_craft_charm",
         "type": "submit_crafted",
@@ -41,6 +108,21 @@
       "stage_id": "step_4_craft_beacon",
       "title": "Deep Relay",
       "story_text": "You are close to the source. Craft and submit an Echo Beacon.",
+      "environment_hint": "Open chambers carry Copper Ore suited for relay frames.",
+      "dialogue_lines": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "I can almost trace the vault's center. An Echo Beacon will anchor the path through shifting layouts."
+        }
+      ],
+      "outro_dialogue": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "The beacon sings back from afar. One final relic stands between me and the Core."
+        }
+      ],
       "objective": {
         "id": "obj_craft_beacon",
         "type": "submit_crafted",
@@ -53,6 +135,21 @@
       "stage_id": "step_5_craft_core",
       "title": "The Harmonic Core",
       "story_text": "Assemble and submit a Harmonic Core to stabilize the final chamber.",
+      "environment_hint": "Combine your gathered materials to seal the Resonance.",
+      "dialogue_lines": [
+        {
+          "speaker": "Echo Seeker",
+          "portrait": "hero",
+          "text": "Every dungeon, every echo led here. Forge the Harmonic Core and restore the vault's balance."
+        }
+      ],
+      "outro_dialogue": [
+        {
+          "speaker": "Chronicle",
+          "portrait": "",
+          "text": "The vault settles into a steady, golden hum. Yet new rooms still wait whenever you sound the Resonator."
+        }
+      ],
       "objective": {
         "id": "obj_craft_core",
         "type": "submit_crafted",

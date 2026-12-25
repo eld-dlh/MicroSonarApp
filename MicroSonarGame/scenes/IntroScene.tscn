@@ -1,0 +1,56 @@
+; IntroScene — One-time pixel-art story introduction before the first Echo Resonator scan.
+[gd_scene load_steps=3 format=3 uid="uid://intro_scene"]
+
+[ext_resource type="Script" path="res://scripts/story/IntroScene.gd" id="1_intro"]
+[ext_resource type="PackedScene" path="res://scenes/UI/DialogueBox.tscn" id="2_dialogue"]
+
+[node name="IntroScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_intro")
+
+[node name="TintOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.05, 0.06, 0.11, 0.56)
+
+[node name="CenterVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -360.0
+offset_top = 240.0
+offset_right = 360.0
+offset_bottom = 780.0
+alignment = 1
+theme_override_constants/separation = 26
+
+[node name="ChapterLabel" type="Label" parent="CenterVBox"]
+layout_mode = 2
+text = "PROLOGUE"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 26
+
+[node name="TitleLabel" type="Label" parent="CenterVBox"]
+layout_mode = 2
+text = "THE LISTENING DEPTHS"
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 54
+
+[node name="PortraitFrame" type="PanelContainer" parent="CenterVBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="HeroPortrait" type="TextureRect" parent="CenterVBox/PortraitFrame"]
+layout_mode = 2
+custom_minimum_size = Vector2(180, 180)
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueBox" parent="." instance=ExtResource("2_dialogue")]

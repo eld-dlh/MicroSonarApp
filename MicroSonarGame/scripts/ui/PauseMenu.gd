@@ -1,7 +1,8 @@
 ## PauseMenu.gd
-## Pause overlay controller.
+## Pause overlay controller with pixel-art RPG styling.
 extends Control
 
+@onready var panel: PanelContainer = $Panel
 @onready var mute_button: CheckButton = $VBox/MuteAudioButton
 @onready var master_slider: HSlider = $VBox/MasterVolumeSlider
 @onready var sfx_slider: HSlider = $VBox/SfxVolumeSlider
@@ -9,6 +10,14 @@ extends Control
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	RPGTheme.apply_to(self)
+	if panel != null:
+		panel.add_theme_stylebox_override("panel", RPGTheme.create_header_panel_style(24.0, 24.0))
+	for child in $VBox.get_children():
+		if child is Label:
+			(child as Label).add_theme_color_override("font_color", RPGTheme.COLOR_INK_DARK)
+			(child as Label).add_theme_constant_override("outline_size", 0)
+
 	$VBox/ResumeButton.pressed.connect(_on_resume)
 	$VBox/MainMenuButton.pressed.connect(_on_main_menu)
 	GameManager.game_paused.connect(_on_game_paused)

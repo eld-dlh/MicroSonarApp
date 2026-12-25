@@ -1,0 +1,74 @@
+; Reusable pixel-art RPG DialogueBox with portrait, speaker name, typewriter text,
+; Next/Continue button, and Skip button.
+[gd_scene load_steps=2 format=3 uid="uid://dialogue_box"]
+
+[ext_resource type="Script" path="res://scripts/ui/DialogueBox.gd" id="1_dialogue"]
+
+[node name="DialogueBox" type="Control"]
+layout_mode = 3
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -390.0
+grow_horizontal = 2
+grow_vertical = 0
+script = ExtResource("1_dialogue")
+
+[node name="Frame" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = 12.0
+offset_right = -28.0
+offset_bottom = -28.0
+
+[node name="RootHBox" type="HBoxContainer" parent="Frame"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="PortraitSlot" type="PanelContainer" parent="Frame/RootHBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(128, 128)
+size_flags_vertical = 0
+
+[node name="Portrait" type="TextureRect" parent="Frame/RootHBox/PortraitSlot"]
+layout_mode = 2
+custom_minimum_size = Vector2(104, 104)
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TextVBox" type="VBoxContainer" parent="Frame/RootHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="SpeakerLabel" type="Label" parent="Frame/RootHBox/TextVBox"]
+layout_mode = 2
+text = "Narrator"
+theme_override_font_sizes/font_size = 26
+
+[node name="BodyLabel" type="Label" parent="Frame/RootHBox/TextVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = ""
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 24
+
+[node name="ButtonRow" type="HBoxContainer" parent="Frame/RootHBox/TextVBox"]
+layout_mode = 2
+alignment = 2
+theme_override_constants/separation = 14
+
+[node name="SkipButton" type="Button" parent="Frame/RootHBox/TextVBox/ButtonRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(160, 62)
+text = "Skip"
+
+[node name="NextButton" type="Button" parent="Frame/RootHBox/TextVBox/ButtonRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(220, 62)
+text = "Continue >"

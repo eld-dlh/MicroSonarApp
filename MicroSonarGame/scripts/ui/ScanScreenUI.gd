@@ -2,6 +2,9 @@
 extends Control
 
 @onready var profile_option: OptionButton = $SafeArea/ScrollContainer/VBox/ProfileOptionButton
+@onready var title_label: Label = $SafeArea/ScrollContainer/VBox/TitleLabel
+@onready var instruction_panel: PanelContainer = $SafeArea/ScrollContainer/VBox/InstructionPanel
+@onready var instruction_label: Label = $SafeArea/ScrollContainer/VBox/InstructionPanel/InstructionLabel
 @onready var source_label: Label = $SafeArea/ScrollContainer/VBox/SourceLabel
 @onready var status_label: Label = $SafeArea/ScrollContainer/VBox/StatusLabel
 @onready var progress_bar: ProgressBar = $SafeArea/ScrollContainer/VBox/ProgressBar
@@ -23,6 +26,7 @@ var _device_retry_text: bool = false
 var _progress_tween: Tween
 
 func _ready() -> void:
+	_apply_rpg_style()
 	for key in AcousticManager.available_mock_profiles():
 		profile_option.add_item(key.replace("_", " ").capitalize())
 		profile_option.set_item_metadata(profile_option.item_count - 1, key)
@@ -158,17 +162,17 @@ func _show_gameplay_profile(data: AcousticData) -> void:
 	var category := str(interpretation.get("category_label", "Uncertain / Low-confidence"))
 	var tier := str(interpretation.get("confidence_tier", "low")).capitalize()
 	var score := float(interpretation.get("confidence_score", 0.0))
-	var uncertain := interpretation.get("category", AcousticInterpreter.CATEGORY_UNCERTAIN) == AcousticInterpreter.CATEGORY_UNCERTAIN
+	var uncertain: bool = interpretation.get("category", AcousticInterpreter.CATEGORY_UNCERTAIN) == AcousticInterpreter.CATEGORY_UNCERTAIN
 
 	result_heading.text = "GAMEPLAY CATEGORY"
 	category_label.text = category
 	confidence_label.text = "Confidence: %s (%d%%)" % [tier, roundi(score * 100.0)]
 	if uncertain:
-		result_explanation.text = "The response was not reliable enough to guide dungeon variation. Continuing uses neutral generation settings."
-		category_label.add_theme_color_override("font_color", Color(0.94, 0.74, 0.38))
+		result_explanation.text = "Echo unclear — continuing uses neutral generation settings."
+		category_label.add_theme_color_override("font_color", Color(0.66, 0.36, 0.08))
 	else:
-		result_explanation.text = "This provisional category influences procedural dungeon layout and atmosphere only. It does not identify physical room dimensions or materials."
-		category_label.add_theme_color_override("font_color", Color(0.53, 0.86, 0.75))
+		result_explanation.text = "Shapes dungeon layout and mood only; does not identify physical room dimensions."
+		category_label.add_theme_color_override("font_color", RPGTheme.COLOR_EMERALD_DARK)
 
 	var notes := _friendly_warnings(data)
 	warnings_label.text = "Signal note: " + "; ".join(notes) if not notes.is_empty() else ""
@@ -189,7 +193,7 @@ func _show_scan_failure(reason: String, explanation: String, is_device_scan: boo
 		status_label.text = "The selected simulation did not load. Choose another profile or retry."
 	result_heading.text = "SCAN NOT COMPLETE (%s)" % reason.replace("_", " ")
 	category_label.text = "No gameplay category"
-	category_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.44))
+	category_label.add_theme_color_override("font_color", Color(0.68, 0.18, 0.14))
 	confidence_label.text = "No result generated"
 	result_explanation.text = explanation
 	warnings_label.text = ""
@@ -286,9 +290,35 @@ func _refresh_controls() -> void:
 	mock_scan_btn.text = "Run MOCK Preview (Simulated)"
 
 func _set_source_style(source: String) -> void:
-	var color := Color(0.94, 0.68, 0.32)
+	var color := RPGTheme.COLOR_GOLD
 	if source == "REAL":
-		color = Color(0.42, 0.82, 0.96)
+		color = RPGTheme.COLOR_ECHO_CYAN
 	elif source == "FAILED":
-		color = Color(1.0, 0.48, 0.4)
+		color = RPGTheme.COLOR_DANGER
 	source_label.add_theme_color_override("font_color", color)
+
+func _apply_rpg_style() -> void:
+	RPGTheme.apply_to(self)
+	RPGTheme.add_dungeon_backdrop(self, Color(0.28, 0.34, 0.44, 1.0))
+
+	if title_label != null:
+		title_label.add_theme_color_override("font_color", RPGTheme.COLOR_GOLD)
+		title_label.add_theme_color_override("font_outline_color", RPGTheme.COLOR_WOOD_DARK)
+		title_label.add_theme_constant_override("outline_size", 4)
+
+	if instruction_panel != null:
+		instruction_panel.add_theme_stylebox_override("panel", RPGTheme.create_parchment_panel_style(22.0, 18.0))
+	if instruction_label != null:
+		instruction_label.add_theme_color_override("font_color", RPGTheme.COLOR_INK_DARK)
+		instruction_label.add_theme_constant_override("outline_size", 0)
+
+	if result_panel != null:
+		result_panel.add_theme_stylebox_override("panel", RPGTheme.create_header_panel_style(22.0, 18.0))
+	for lbl in [result_heading, confidence_label, result_explanation, warnings_label]:
+		if lbl != null:
+			lbl.add_theme_color_override("font_color", RPGTheme.COLOR_INK_DARK)
+			lbl.add_theme_constant_override("outline_size", 0)
+	if category_label != null:
+		category_label.add_theme_constant_override("outline_size", 0)
+	if warnings_label != null:
+		warnings_label.add_theme_color_override("font_color", Color(0.58, 0.28, 0.08))
