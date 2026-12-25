@@ -2,11 +2,11 @@
 extends Control
 
 @export var force_visible: bool = false
-signal attack_pressed
+const ATTACK_CONTROLS_SCENE: PackedScene = preload("res://Combat_Death_System/scenes/MobileDungeonControls.tscn")
 
 var _direction_buttons: Dictionary = {}
 var _interact_button: Button
-var _attack_button: Button
+var _combat_attack_controls: Node
 var _dpad: GridContainer
 var _touch_controls_available: bool = false
 
@@ -15,6 +15,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_controls()
+	_combat_attack_controls = ATTACK_CONTROLS_SCENE.instantiate()
+	_combat_attack_controls.name = "CombatAttackControls"
+	add_child(_combat_attack_controls)
 	_touch_controls_available = force_visible or OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	visible = _touch_controls_available
 	get_viewport().size_changed.connect(_layout_controls)
@@ -50,14 +53,6 @@ func _build_controls() -> void:
 	_interact_button.pressed.connect(_interact_nearest_pickup)
 	add_child(_interact_button)
 
-	_attack_button = Button.new()
-	_attack_button.name = "AttackButton"
-	_attack_button.text = "Attack"
-	_attack_button.custom_minimum_size = Vector2(142, 86)
-	_attack_button.focus_mode = Control.FOCUS_NONE
-	_attack_button.add_theme_font_size_override("font_size", 22)
-	_attack_button.pressed.connect(func(): attack_pressed.emit())
-	add_child(_attack_button)
 
 func _add_spacer() -> void:
 	var spacer := Control.new()
@@ -89,17 +84,15 @@ func _interact_nearest_pickup() -> void:
 	players[0].call("interact_nearest_pickup")
 
 func _layout_controls() -> void:
-	if _dpad == null or _interact_button == null or _attack_button == null:
+	if _dpad == null or _interact_button == null:
 		return
 	var viewport_size := size
 	_dpad.position = Vector2(28, viewport_size.y - 280)
 	_interact_button.position = Vector2(viewport_size.x - 174, viewport_size.y - 142)
-	_attack_button.position = Vector2(viewport_size.x - 174, viewport_size.y - 244)
 
 func bind_player_combat(player_combat: Node) -> void:
-	if player_combat != null and player_combat.has_method("request_attack"):
-		if not attack_pressed.is_connected(player_combat.request_attack):
-			attack_pressed.connect(player_combat.request_attack)
+	if _combat_attack_controls != null and _combat_attack_controls.has_method("bind_player_combat"):
+		_combat_attack_controls.call("bind_player_combat", player_combat)
 
 func _on_game_paused(paused: bool) -> void:
 	for action in _direction_buttons:

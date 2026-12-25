@@ -23,6 +23,7 @@ var current_health: int
 var is_dead := false
 var is_attacking := false
 var is_invulnerable := false
+var is_hurt := false
 var facing_direction := Vector2.DOWN
 var _attack_ready := true
 var _hit_targets: Dictionary = {}
@@ -31,6 +32,7 @@ var _attack_area: Area2D
 var _attack_timer: Timer
 var _cooldown_timer: Timer
 var _invulnerability_timer: Timer
+var _hurt_timer: Timer
 
 func _ready() -> void:
     current_health = max_health
@@ -51,6 +53,7 @@ func _ready() -> void:
     _attack_timer = _make_timer("AttackTimer", attack_active_time, false, _finish_attack)
     _cooldown_timer = _make_timer("CooldownTimer", attack_cooldown, false, _finish_cooldown)
     _invulnerability_timer = _make_timer("InvulnerabilityTimer", invulnerability_duration, false, _finish_invulnerability)
+    _hurt_timer = _make_timer("HurtTimer", 0.22, false, _finish_hurt)
     health_changed.emit(current_health, max_health)
 
 func _process(_delta: float) -> void:
@@ -78,6 +81,7 @@ func request_attack() -> void:
     if is_dead or not _attack_ready or is_attacking or _attack_area == null:
         return
     is_attacking = true
+    is_hurt = false
     _attack_ready = false
     _hit_targets.clear()
     _attack_area.position = facing_direction * attack_offset
@@ -91,7 +95,7 @@ func _on_attack_body_entered(target: Node2D) -> void:
         return
     if target.is_in_group("enemies") and target.has_method("take_damage"):
         _hit_targets[target.get_instance_id()] = true
-        target.take_damage(attack_damage, _body.global_position, attack_knockback)
+        target.call("take_damage", attack_damage, _body.global_position, attack_knockback)
 
 func _finish_attack() -> void:
     is_attacking = false
@@ -111,16 +115,25 @@ func take_damage(amount: int, source_position: Vector2 = Vector2.ZERO, knockback
         var direction := (_body.global_position - source_position).normalized()
         if direction == Vector2.ZERO:
             direction = Vector2.UP
-        _body.velocity += direction * knockback_strength * hit_knockback_multiplier
+        var impulse := direction * knockback_strength * hit_knockback_multiplier
+        if _body.has_method("apply_combat_knockback"):
+            _body.call("apply_combat_knockback", impulse)
+        else:
+            _body.velocity += impulse
     if current_health <= 0:
         _die()
         return
     is_invulnerable = true
+    is_hurt = true
     _invulnerability_timer.start()
+    _hurt_timer.start()
     _play_parent_animation("hurt")
 
 func _finish_invulnerability() -> void:
     is_invulnerable = false
+
+func _finish_hurt() -> void:
+    is_hurt = false
 
 func _die() -> void:
     if is_dead:
@@ -146,6 +159,7 @@ func reset_combat() -> void:
     is_dead = false
     is_attacking = false
     is_invulnerable = false
+    is_hurt = false
     _attack_ready = true
     current_health = max_health
     if _body != null:
@@ -156,6 +170,9 @@ func reset_combat() -> void:
 
 func _play_parent_animation(animation_name: String) -> void:
     if _body == null:
+        return
+    if _body.has_method("play_combat_animation"):
+        _body.call("play_combat_animation", animation_name)
         return
     var animator := _body.find_child("AnimationPlayer", true, false) as AnimationPlayer
     if animator != null and animator.has_animation(animation_name):

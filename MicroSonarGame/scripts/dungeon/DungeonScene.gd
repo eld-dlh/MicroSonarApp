@@ -77,6 +77,8 @@ func regenerate_new_seed() -> void:
 	if _exit_locked:
 		return
 	_exit_locked = true
+	if _enemy_spawner != null and _enemy_spawner.has_method("clear_enemies"):
+		_enemy_spawner.call("clear_enemies")
 	_profile.random_seed = randi()
 	generator.generate(_profile)
 	# Re-enable exit trigger on the next physics frame after player repositions
@@ -99,18 +101,27 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	if _player == null:
 		_player = PLAYER_SCENE.instantiate()
 		$Entities.add_child(_player)
-		if _enemy_spawner == null:
-			_enemy_spawner = ENEMY_SPAWNER_SCENE.instantiate()
-			_enemy_spawner.set("spawn_on_start", false)
-			$Entities.add_child(_enemy_spawner)
-			_enemy_spawner.call("start_spawning")
 		if _combat_hud == null:
 			_combat_hud = COMBAT_HUD_SCENE.instantiate()
 			$UI.add_child(_combat_hud)
-			_combat_hud.call("bind_combat", _player.get_node("PlayerCombat"), _enemy_spawner)
-		$UI/SafeArea/Content/MobileDungeonControls.bind_player_combat(_player.get_node("PlayerCombat"))
+		$UI/SafeArea/Content/MobileDungeonControls.call("bind_player_combat", _player.get_node("PlayerCombat"))
 		var combat: Node = _player.get_node("PlayerCombat")
-		combat.died.connect(_on_player_combat_died)
+		if not combat.is_connected("died", _on_player_combat_died):
+			combat.connect("died", _on_player_combat_died)
+	if _enemy_spawner == null:
+		_enemy_spawner = ENEMY_SPAWNER_SCENE.instantiate()
+		_enemy_spawner.set("spawn_on_start", false)
+		$Entities.add_child(_enemy_spawner)
+	var valid_spawn_positions: Array[Vector2] = []
+	for cell in map_data.floor_cells:
+		if cell == map_data.entrance_cell or cell == map_data.exit_cell or map_data.obstacles.has(cell):
+			continue
+		valid_spawn_positions.append(_cell_to_world_center(cell))
+	_enemy_spawner.call("set_spawn_positions", valid_spawn_positions)
+	if _combat_hud != null:
+		_combat_hud.call("bind_combat", _player.get_node("PlayerCombat"), _enemy_spawner)
+	if not _enemy_spawner.get("spawning_enabled"):
+		_enemy_spawner.call("start_spawning")
 
 	_player.global_position = entrance_px
 	exit_portal.global_position = exit_px
@@ -128,10 +139,6 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	print("[DungeonScene] Player at %s (cell %s), Exit at %s (cell %s)" % [
 		entrance_px, map_data.entrance_cell, exit_px, map_data.exit_cell
 	])
-	var gm: Node = get_node_or_null("/root/GameManager")
-	if gm != null:
-		gm.notify_dungeon_ready()
-
 func _on_player_combat_died() -> void:
 	var gm: Node = get_node_or_null("/root/GameManager")
 	if gm != null:

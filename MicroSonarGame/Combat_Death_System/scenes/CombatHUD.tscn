@@ -20,10 +20,10 @@ layout_mode = 1
 anchors_preset = 10
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -110.0
-offset_top = 24.0
-offset_right = 110.0
-offset_bottom = 42.0
+offset_left = -100.0
+offset_top = 54.0
+offset_right = 120.0
+offset_bottom = 72.0
 grow_horizontal = 2
 
 [node name="GameOverScreen" parent="Root" instance=ExtResource("3")]

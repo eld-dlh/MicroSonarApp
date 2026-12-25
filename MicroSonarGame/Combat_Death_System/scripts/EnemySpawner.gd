@@ -17,6 +17,7 @@ signal spawn_limit_reached
 var spawning_enabled := true
 var _spawn_timer: Timer
 var _rng := RandomNumberGenerator.new()
+var _spawn_positions: Array[Vector2] = []
 
 func _ready() -> void:
     _rng.randomize()
@@ -50,23 +51,29 @@ func spawn_enemy() -> void:
     if enemy == null:
         push_warning("EnemySpawner: enemy scene root must inherit Node2D.")
         return
+    var spawn_position := _choose_spawn_position()
+    if spawn_position == Vector2(INF, INF):
+        return
     get_parent().add_child(enemy)
-    enemy.global_position = _choose_spawn_position()
+    enemy.global_position = spawn_position
     enemy_spawned.emit(enemy)
 
+func set_spawn_positions(positions: Array[Vector2]) -> void:
+    _spawn_positions = positions.duplicate()
+
 func _choose_spawn_position() -> Vector2:
-    var points := get_node_or_null(spawn_points_path) as Node2D if not spawn_points_path.is_empty() else null
-    if points != null and points.get_child_count() > 0:
-        var marker := points.get_child(_rng.randi_range(0, points.get_child_count() - 1)) as Node2D
-        if marker != null:
-            return marker.global_position
     var players := get_tree().get_nodes_in_group(player_group)
-    if not players.is_empty():
-        var player := players[0] as Node2D
-        var angle := _rng.randf_range(0.0, TAU)
-        var radius := _rng.randf_range(spawn_radius_min, maxf(spawn_radius_min, spawn_radius_max))
-        return player.global_position + Vector2.RIGHT.rotated(angle) * radius
-    return global_position
+    if players.is_empty() or _spawn_positions.is_empty():
+        return Vector2(INF, INF)
+    var player := players[0] as Node2D
+    var valid_positions: Array[Vector2] = []
+    for position in _spawn_positions:
+        var distance := position.distance_to(player.global_position)
+        if distance >= spawn_radius_min and distance <= spawn_radius_max:
+            valid_positions.append(position)
+    if valid_positions.is_empty():
+        return Vector2(INF, INF)
+    return valid_positions[_rng.randi_range(0, valid_positions.size() - 1)]
 
 func stop_spawning() -> void:
     spawning_enabled = false

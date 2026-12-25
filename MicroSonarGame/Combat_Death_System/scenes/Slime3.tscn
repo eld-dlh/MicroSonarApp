@@ -11,4 +11,3 @@ attack_range = 32.0
 detection_range = 200.0
 attack_cooldown = 1.7
 knockback_strength = 250.0
-Visual:color = Color(0.7, 0.4, 0.9, 1)

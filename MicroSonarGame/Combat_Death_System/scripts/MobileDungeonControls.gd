@@ -21,4 +21,4 @@ func bind_player_combat(player_combat: Node) -> void:
 
 func _forward_attack(player_combat: Node) -> void:
     if is_instance_valid(player_combat) and player_combat.has_method("request_attack"):
-        player_combat.request_attack()
+        player_combat.call("request_attack")

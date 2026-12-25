@@ -27,7 +27,7 @@ Written for Godot 4.x GDScript. Open the original `.godot` project with the vers
 2. Give Codex both the original repository and this folder.
 3. Use the integration prompt in `INTEGRATION_GUIDE.md`.
 4. In Godot, verify all resource paths and run the main scene.
-5. Replace the placeholder Polygon2D slime visuals with the repository's real Slime1/2/3 sprites and animations.
+5. The integrated enemy scenes load the repository's Slime1, Slime2 and Slime3 sprite sheets at runtime.
 6. Configure collision layers/masks to match the original game.
 7. Test keyboard and touch input on the target device.
 
