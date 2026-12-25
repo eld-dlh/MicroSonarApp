@@ -10,25 +10,17 @@ const CANDLE_SHEET_PATH: String = "res://assets/dungeon_tileset/pixel_dungeon/Ti
 const PORTAL_FRAMES_PATH: String = "res://assets/effects/godot_pixel_effects/magic/magic-ice-48.tres"
 const TILE_SIZE: int = 16
 
-const SOFT_BLUR_SHADER_CODE: String = """
+const PIXELATE_SHADER_CODE: String = """
 shader_type canvas_item;
 varying vec4 v_modulate;
-uniform float blur_radius : hint_range(0.0, 4.0) = 1.6;
+uniform float texel_block : hint_range(1.0, 16.0) = 2.0;
 void vertex() {
 	v_modulate = COLOR;
 }
 void fragment() {
-	vec2 px = TEXTURE_PIXEL_SIZE * blur_radius;
-	vec4 col = texture(TEXTURE, UV) * 0.28;
-	col += texture(TEXTURE, UV + vec2(px.x, 0.0)) * 0.14;
-	col += texture(TEXTURE, UV - vec2(px.x, 0.0)) * 0.14;
-	col += texture(TEXTURE, UV + vec2(0.0, px.y)) * 0.14;
-	col += texture(TEXTURE, UV - vec2(0.0, px.y)) * 0.14;
-	col += texture(TEXTURE, UV + vec2(px.x, px.y)) * 0.04;
-	col += texture(TEXTURE, UV + vec2(-px.x, px.y)) * 0.04;
-	col += texture(TEXTURE, UV + vec2(px.x, -px.y)) * 0.04;
-	col += texture(TEXTURE, UV + vec2(-px.x, -px.y)) * 0.04;
-	COLOR = col * v_modulate;
+	vec2 step_uv = TEXTURE_PIXEL_SIZE * texel_block;
+	vec2 grid_uv = (floor(UV / step_uv) + 0.5) * step_uv;
+	COLOR = texture(TEXTURE, grid_uv) * v_modulate;
 }
 """
 
@@ -72,23 +64,23 @@ var _light_tex: Texture2D = null
 var _fire_frames: SpriteFrames = null
 var _candle_frames: SpriteFrames = null
 var _portal_frames: SpriteFrames = null
-var _blur_mat: ShaderMaterial = null
-var _crystal_blur_mat: ShaderMaterial = null
+var _fire_pixel_mat: ShaderMaterial = null
+var _crystal_pixel_mat: ShaderMaterial = null
 var _flicker_lights: Array[Dictionary] = []
 var _elapsed: float = 0.0
 
 func _ready() -> void:
 	_light_tex = create_radial_light_texture()
 	var shader := Shader.new()
-	shader.code = SOFT_BLUR_SHADER_CODE
+	shader.code = PIXELATE_SHADER_CODE
 
-	_blur_mat = ShaderMaterial.new()
-	_blur_mat.shader = shader
-	_blur_mat.set_shader_parameter("blur_radius", 1.1)
+	_fire_pixel_mat = ShaderMaterial.new()
+	_fire_pixel_mat.shader = shader
+	_fire_pixel_mat.set_shader_parameter("texel_block", 2.5)
 
-	_crystal_blur_mat = ShaderMaterial.new()
-	_crystal_blur_mat.shader = shader
-	_crystal_blur_mat.set_shader_parameter("blur_radius", 2.4)
+	_crystal_pixel_mat = ShaderMaterial.new()
+	_crystal_pixel_mat.shader = shader
+	_crystal_pixel_mat.set_shader_parameter("texel_block", 7.0)
 
 	_fire_frames = _build_fire_frames()
 	_candle_frames = _build_candle_frames()
@@ -243,8 +235,8 @@ func _spawn_wall_torches(map_data: DungeonMapData, rng: RandomNumberGenerator) -
 		anim.scale = Vector2(0.38, 0.38)
 		anim.position = pos
 		anim.z_index = 0
-		anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		anim.material = _blur_mat
+		anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		anim.material = _fire_pixel_mat
 		anim.modulate = Color(1.0, 0.96, 0.90, 0.90)
 		anim.frame = rng.randi() % 6
 		anim.play("wall_torch")
@@ -285,8 +277,8 @@ func _spawn_room_braziers_and_candles(
 			brazier.animation = "brazier"
 			brazier.scale = Vector2(0.40, 0.40)
 			brazier.z_index = 0
-			brazier.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			brazier.material = _blur_mat
+			brazier.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			brazier.material = _fire_pixel_mat
 			brazier.modulate = Color(1.0, 0.96, 0.90, 0.92)
 			brazier.play("brazier")
 			body.add_child(brazier)
@@ -302,8 +294,8 @@ func _spawn_room_braziers_and_candles(
 			candles.animation = anim_name
 			candles.scale = Vector2(0.50, 0.50)
 			candles.z_index = 0
-			candles.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			candles.material = _blur_mat
+			candles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			candles.material = _fire_pixel_mat
 			candles.modulate = Color(1.0, 0.96, 0.90, 0.90)
 			candles.frame = rng.randi() % 6
 			candles.play(anim_name)
@@ -354,8 +346,8 @@ func _spawn_crystal_clusters(
 		var body := _add_solid_collider(pos, Vector2(12.0, 12.0))
 		var sprite := Sprite2D.new()
 		sprite.texture = tex
-		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		sprite.material = _crystal_blur_mat
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.material = _crystal_pixel_mat
 		sprite.scale = Vector2(0.13, 0.13)
 		sprite.position = Vector2(0.0, -2.0)
 		sprite.modulate = Color(0.88, 0.90, 0.96, 0.88)
@@ -379,8 +371,8 @@ func _spawn_exit_portal_aura(exit_cell: Vector2i) -> void:
 		anim.modulate = Color(0.70, 0.95, 1.0, 0.68)
 		anim.position = pos
 		anim.z_index = -1
-		anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		anim.material = _blur_mat
+		anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		anim.material = _fire_pixel_mat
 		anim.play()
 		add_child(anim)
 

@@ -7,6 +7,21 @@ extends Area2D
 
 signal collected(material_id: String, quantity: int)
 
+const PIXELATE_SHADER_CODE: String = """
+shader_type canvas_item;
+varying vec4 v_modulate;
+uniform float pixel_grid : hint_range(4.0, 64.0) = 15.0;
+void vertex() {
+	v_modulate = COLOR;
+}
+void fragment() {
+	vec2 grid_uv = (floor(UV * pixel_grid) + 0.5) / pixel_grid;
+	COLOR = texture(TEXTURE, grid_uv) * v_modulate;
+}
+"""
+
+static var _shared_pixel_mat: ShaderMaterial = null
+
 @export var material_id: String = ""
 @export var quantity: int = 1
 
@@ -19,6 +34,15 @@ var _is_collected: bool = false
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	if sprite != null:
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if _shared_pixel_mat == null:
+			var shader := Shader.new()
+			shader.code = PIXELATE_SHADER_CODE
+			_shared_pixel_mat = ShaderMaterial.new()
+			_shared_pixel_mat.shader = shader
+			_shared_pixel_mat.set_shader_parameter("pixel_grid", 15.0)
+		sprite.material = _shared_pixel_mat
 	if prompt_label != null:
 		prompt_label.visible = false
 		_style_prompt_label()

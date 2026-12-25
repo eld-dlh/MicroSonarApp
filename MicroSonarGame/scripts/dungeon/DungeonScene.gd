@@ -6,7 +6,9 @@ extends Node2D
 
 @onready var generator: DungeonGenerator = $DungeonGenerator
 @onready var resource_spawner: ResourceSpawner = $ResourceSpawner
+@onready var enemy_spawner: Node = get_node_or_null("EnemySpawner")
 @onready var resources_container: Node2D = $Resources
+@onready var enemies_container: Node2D = get_node_or_null("Enemies")
 @onready var dungeon_modulate: CanvasModulate = get_node_or_null("DungeonModulate")
 @onready var atmosphere: Node2D = get_node_or_null("Atmosphere")
 @onready var exit_portal: Area2D = $ExitPortal
@@ -113,6 +115,8 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 		resource_spawner.spawn_for_dungeon(map_data, _profile, resources_container, map_data.seed_value)
 	if atmosphere != null:
 		atmosphere.populate(map_data, _profile, dungeon_modulate, map_data.seed_value, resources_container)
+	if enemy_spawner != null and enemies_container != null:
+		enemy_spawner.spawn_for_dungeon(map_data, _profile, enemies_container, map_data.seed_value, resources_container, atmosphere)
 
 	hud_label.text = "%s  |  Seed: %d  |  Rooms: %d" % [
 		_profile.environment_label if _profile else "Dungeon",
