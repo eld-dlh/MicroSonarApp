@@ -35,9 +35,15 @@ extends Resource
 		reverb_level = safe_level
 		emit_changed()
 @export var surface_material: String = "Drywall"
+@export var material_confidence: float = 0.0
+@export var use_ml_material: bool = false
 @export var environment_tier: String = "UNCERTAIN"
 @export var environment_label: String = "Uncertain / Low-confidence"
 @export var use_ml_dims: bool = false
+@export var ml_aspect_ratio: float = 1.0
+@export var ml_width_m: float = 0.0
+@export var ml_length_m: float = 0.0
+@export var ml_height_m: float = 0.0
 @export var resource_spawn_weights: Dictionary = {}  ## reserved for future ResourceSpawner phase
 @export var random_seed: int = 0                  ## 0 = random seed
 
@@ -79,9 +85,15 @@ func _apply_params(params: Dictionary) -> void:
 	visual_theme           = params.get("visual_theme", "uncertain")
 	reverb_level           = params.get("reverb_level", 0.0)
 	surface_material       = params.get("surface_material", "Drywall")
+	material_confidence    = params.get("material_confidence", 0.0)
+	use_ml_material        = params.get("use_ml_material", false)
 	environment_tier       = params.get("environment_tier", "UNCERTAIN")
 	environment_label      = params.get("environment_label", "Uncertain / Low-confidence")
 	use_ml_dims            = params.get("use_ml_dims", false)
+	ml_aspect_ratio        = params.get("ml_aspect_ratio", 1.0)
+	ml_width_m             = params.get("ml_width_m", 0.0)
+	ml_length_m            = params.get("ml_length_m", 0.0)
+	ml_height_m            = params.get("ml_height_m", 0.0)
 	resource_spawn_weights = params.get("resource_spawn_weights", {}).duplicate()
 
 	var bias: float = params.get("room_size_bias", 1.0)
@@ -97,6 +109,7 @@ func describe() -> String:
 		+ "  profile=%s (%.0f%% %s)\n" % [interpreted_label, confidence_score * 100.0, confidence_tier]
 		+ "  rooms=%d  size=[%s..%s]  shape_var=%.2f\n" % [room_count, room_size_min, room_size_max, room_shape_variation]
 		+ "  corridor_w=%d  loops=%.0f%%  obstacles=%.0f%% (%s)\n" % [corridor_width, extra_loop_chance * 100.0, obstacle_density * 100.0, obstacle_style]
+		+ "  ML: mat=%s (%.0f%%, used=%s) dims=%.1fx%.1fm (used=%s)\n" % [surface_material, material_confidence * 100.0, use_ml_material, ml_width_m, ml_length_m, use_ml_dims]
 		+ "  theme=%s  seed=%d\n" % [visual_theme, random_seed]
 		+ "]"
 	)

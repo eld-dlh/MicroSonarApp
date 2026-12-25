@@ -2,8 +2,9 @@
 .godot/
 export_presets.cfg
 
-# Android build artefacts
-android/build/
+# Android & export build artefacts
+android/
+build/
 
 # macOS
 .DS_Store

@@ -24,9 +24,13 @@ func generate_rooms(profile: DungeonProfile) -> Array[Rect2i]:
 
 	for _i in range(target):
 		var placed: bool = false
+		var aspect: float = maxf(profile.ml_aspect_ratio, 0.25)
+		var aspect_sqrt: float = sqrt(aspect)
 		for _attempt in range(MAX_ATTEMPTS_PER_ROOM):
-			var w: int = rng.randi_range(min_w, max_w)
-			var h: int = rng.randi_range(min_h, max_h)
+			var raw_w: int = rng.randi_range(min_w, max_w)
+			var raw_h: int = rng.randi_range(min_h, max_h)
+			var w: int = clampi(roundi(float(raw_w) * aspect_sqrt), 3, 18)
+			var h: int = clampi(roundi(float(raw_h) / aspect_sqrt), 3, 18)
 			var x: int = rng.randi_range(1, MAP_WIDTH - w - 1)
 			var y: int = rng.randi_range(1, MAP_HEIGHT - h - 1)
 			var candidate := Rect2i(x, y, w, h)

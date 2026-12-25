@@ -1,4 +1,4 @@
-[gd_resource type="AudioBusLayout" load_steps=3 format=3]
+[gd_resource type="AudioBusLayout" format=3 uid="uid://sws8pgbt8ecc"]
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_dungeon"]
 resource_name = "Profile Dungeon Reverb"
@@ -6,7 +6,6 @@ room_size = 0.2
 damping = 0.72
 spread = 0.7
 hipass = 0.18
-dry = 1.0
 wet = 0.0
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_ambience"]
@@ -15,16 +14,9 @@ room_size = 0.2
 damping = 0.72
 spread = 0.7
 hipass = 0.18
-dry = 1.0
 wet = 0.0
 
 [resource]
-bus/0/name = &"Master"
-bus/0/solo = false
-bus/0/mute = false
-bus/0/bypass_fx = false
-bus/0/volume_db = 0.0
-bus/0/send = &""
 bus/1/name = &"SFX"
 bus/1/solo = false
 bus/1/mute = false

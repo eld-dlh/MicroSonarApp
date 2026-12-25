@@ -199,6 +199,51 @@ func _run_all() -> void:
 	_assert(spawn_stats["dampened"].get("damp_moss", 0) > spawn_stats["reflective"].get("damp_moss", 0), "damp_moss should spawn more in dampened than reflective")
 	_assert(spawn_stats["open_weak"].get("copper_ore", 0) > spawn_stats["dampened"].get("copper_ore", 0), "copper_ore should spawn more in open_weak than dampened")
 
+	# 1d-ml. Verify experimental ML dimension & material integration
+	var ml_ref_dp: DungeonProfile = DungeonProfile.from_acoustic_data(MockAcousticProvider.get_profile("reflective"), 4242)
+	_assert(ml_ref_dp.use_ml_dims, "Reflective profile should enable experimental ML dims")
+	_assert(ml_ref_dp.use_ml_material, "Reflective profile should enable experimental ML material")
+	_assert(ml_ref_dp.ml_aspect_ratio < 1.0, "Reflective profile (4.2x6.8m) should skew ml_aspect_ratio < 1.0")
+	_assert(ml_ref_dp.surface_material == "Concrete", "Reflective profile should pass Concrete surface_material")
+
+	var ml_off_dp: DungeonProfile = DungeonProfile.from_acoustic_data(MockAcousticProvider.get_profile("open_weak"), 4242)
+	_assert(not ml_off_dp.use_ml_dims, "Open/Weak profile (dims_plausible=false) should not enable ML dims")
+	_assert(not ml_off_dp.use_ml_material, "Open/Weak profile (0.34 conf) should not enable ML material")
+	_assert(is_equal_approx(ml_off_dp.ml_aspect_ratio, 1.0), "Disabled ML dims must keep ml_aspect_ratio at 1.0")
+
+	var weak_rt60_ml: AcousticData = MockAcousticProvider.get_profile("uncertain")
+	weak_rt60_ml.dims_plausible = true
+	weak_rt60_ml.width_m = 6.5
+	weak_rt60_ml.length_m = 3.0
+	weak_rt60_ml.height_m = 2.8
+	weak_rt60_ml.dominant_material = "Glass"
+	weak_rt60_ml.material_confidence = 0.80
+	weak_rt60_ml.mic_peak_amplitude = 0.08
+	var ml_unc_dp: DungeonProfile = DungeonProfile.from_acoustic_data(weak_rt60_ml, 4242)
+	_assert(ml_unc_dp.use_ml_dims, "Weak-RT60 scan with plausible ONNX dims should still apply ML dims")
+	_assert(ml_unc_dp.use_ml_material, "Weak-RT60 scan with confident ONNX material should still apply ML material")
+	_assert(ml_unc_dp.ml_aspect_ratio > 1.0, "6.5x3.0m ONNX dims should produce ml_aspect_ratio > 1.0")
+	_assert(ml_unc_dp.surface_material == "Glass", "Weak-RT60 scan should still pass Glass surface_material")
+
+	var wide_dp := DungeonProfile.default_profile(5151)
+	wide_dp.ml_aspect_ratio = 1.5
+	var prev_use_presets: bool = gen.use_preset_layouts
+	gen.use_preset_layouts = false
+	var tall_dp := DungeonProfile.default_profile(5151)
+	tall_dp.ml_aspect_ratio = 0.65
+	var wide_map: DungeonMapData = gen.build_map_data(wide_dp)
+	var tall_map: DungeonMapData = gen.build_map_data(tall_dp)
+	gen.use_preset_layouts = prev_use_presets
+	_verify_map_data(wide_map, 5151)
+	_verify_map_data(tall_map, 5151)
+	var wide_sum: int = 0
+	for r in wide_map.rooms:
+		wide_sum += r.size.x - r.size.y
+	var tall_sum: int = 0
+	for r in tall_map.rooms:
+		tall_sum += r.size.x - r.size.y
+	_assert(wide_sum > tall_sum, "Higher ml_aspect_ratio should produce wider rooms than lower ml_aspect_ratio")
+
 	# Replacing a resource set must detach old pickups before adding the new set.
 	var replacement_parent := Node2D.new()
 	root.add_child(replacement_parent)
@@ -264,12 +309,9 @@ func _run_all() -> void:
 			await process_frame
 			var recipe_list: VBoxContainer = crafting_panel.get_node("Margin/VBox/Scroll/RecipeList")
 			var prism_button: Button = null
-			for card in recipe_list.get_children():
-				for child in card.get_children():
-					if child is Button and child.text == "Craft Resonance Prism":
-						prism_button = child
-						break
-				if prism_button != null:
+			for btn in recipe_list.find_children("*", "Button", true, false):
+				if btn is Button and btn.text == "Craft Resonance Prism":
+					prism_button = btn
 					break
 			_assert(prism_button != null and not prism_button.disabled, "Resonance Prism UI button was unavailable with sufficient materials")
 			var crafted_before_ui: int = inv_mgr.get_crafted_quantity("resonance_prism")
@@ -428,6 +470,7 @@ func _run_all() -> void:
 				var expected_qty: int = first_pickup.quantity
 				var player_for_pickup: Node = entities.get_child(0)
 				player_for_pickup.set("global_position", first_pickup.global_position)
+				await physics_frame
 				await physics_frame
 				var mobile_controls: Control = inst.get_node("UI/SafeArea/Content/MobileDungeonControls")
 				mobile_controls.call("_interact_nearest_pickup")

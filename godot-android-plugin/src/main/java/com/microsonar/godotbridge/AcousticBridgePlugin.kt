@@ -45,7 +45,25 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
     @Volatile private var engine: SonarEngine? = null
 
     @UsedByGodot
-    fun initialize(): Boolean = !destroyed.get() && getActivity() != null
+    fun initialize(): Boolean {
+        if (destroyed.get() || getActivity() == null) return false
+        // Pre-warm the ONNX Runtime session in the background so the first scan is fast.
+        if (engine == null) {
+            try {
+                worker.execute {
+                    if (!destroyed.get()) {
+                        try {
+                            engine()
+                        } catch (error: Exception) {
+                            Log.w(TAG, "Background SonarEngine pre-warm failed", error)
+                        }
+                    }
+                }
+            } catch (_: RuntimeException) {
+            }
+        }
+        return true
+    }
 
     @UsedByGodot
     fun request_microphone_permission(): Boolean {
@@ -111,7 +129,9 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
         try {
             worker.execute {
                 try {
-                    val metrics = runBlocking { engine().runSweep(isDiagnostic = false) }
+                    val metrics = runBlocking {
+                        engine().runSweep(isDiagnostic = false, includeVisualSpectrogram = false)
+                    }
                     val payload = ScanSerializer.serialize(metrics)
                     if (!ScanSerializer.isValidSuccessPayload(payload)) {
                         throw ContractValidationException()

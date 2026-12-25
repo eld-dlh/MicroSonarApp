@@ -6,9 +6,11 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.os.Build
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
@@ -306,7 +308,8 @@ class SonarEngine(private val context: Context) {
     suspend fun runSweep(
         isDiagnostic: Boolean = false,
         scanId: String = createScanId(),
-        scanTimestampUtc: String = createTimestampUtc()
+        scanTimestampUtc: String = createTimestampUtc(),
+        includeVisualSpectrogram: Boolean = true
     ): RoomMetrics =
         withContext(Dispatchers.Default) {
 
@@ -314,159 +317,19 @@ class SonarEngine(private val context: Context) {
         val durationSec = if (isDiagnostic) 1.5f else 0.6f
         val chirp = generateLogChirp()
         val totalRecordSamples = (durationSec * SAMPLE_RATE).toInt()
-        val recordedBuffer = FloatArray(totalRecordSamples)
         val warnings = mutableListOf<String>()
 
         Log.i(TAG, "[$scanTs] runSweep isDiagnostic=$isDiagnostic duration=${durationSec}s")
 
-        var maxAmp = 0f
-        var rms = 0f
-        var clipPercentage = 0f
+        val captureResult = captureSweepWithFallback(chirp, totalRecordSamples, scanTs)
+        val recordedBuffer = captureResult.recordedBuffer
+        val maxAmp = captureResult.maxAmp
+        val rms = captureResult.rms
+        val clipPercentage = captureResult.clipPercentage
+        val captureConfiguration = captureResult.captureConfiguration
+        val effectsLog = captureResult.effectsLog
 
-        // --- Build AudioTrack (write chirp while recorder initialises) ------
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build()
-            )
-            .setBufferSizeInBytes(chirp.size * 4)
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .build()
-
-        var recorder: AudioRecord? = null
-        var captureConfiguration: AudioCaptureConfiguration? = null
-        var effectsLog = EffectsLog()
-        try {
-            if (track.state != AudioTrack.STATE_INITIALIZED) {
-                throw IllegalStateException("AudioTrack hardware failed to initialise")
-            }
-            captureConfiguration = AudioCaptureConfiguration(
-                actualOutputSampleRateHz = track.sampleRate,
-                outputChannelCount = track.channelCount,
-                allocatedOutputBufferBytes = chirp.size * 4
-            )
-            val written = track.write(chirp, 0, chirp.size, AudioTrack.WRITE_BLOCKING)
-            if (written != chirp.size) {
-                throw IllegalStateException("AudioTrack write failed with code $written")
-            }
-
-            // --- Build AudioRecord ------------------------------------------
-            val minBuf = AudioRecord.getMinBufferSize(
-                SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-            )
-            if (minBuf <= 0) {
-                throw IllegalStateException(
-                    "AudioRecord configuration not supported on this device (minBuf=$minBuf)"
-                )
-            }
-
-            // Buffer must hold at least the full recording; use at least 2× minBuf
-            val recBufBytes = max(minBuf * 2, totalRecordSamples * 2 /* shorts */)
-            val activeRecorder = AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                recBufBytes
-            )
-            recorder = activeRecorder
-            if (activeRecorder.state != AudioRecord.STATE_INITIALIZED) {
-                throw IllegalStateException("Microphone hardware failed to initialise")
-            }
-            captureConfiguration = captureConfiguration?.copy(
-                actualInputSampleRateHz = activeRecorder.sampleRate,
-                actualInputChannelCount = activeRecorder.channelCount,
-                minimumInputBufferBytes = minBuf,
-                allocatedInputBufferBytes = recBufBytes
-            ) ?: AudioCaptureConfiguration(
-                actualInputSampleRateHz = activeRecorder.sampleRate,
-                actualInputChannelCount = activeRecorder.channelCount,
-                minimumInputBufferBytes = minBuf,
-                allocatedInputBufferBytes = recBufBytes,
-                actualOutputSampleRateHz = track.sampleRate,
-                outputChannelCount = track.channelCount,
-                allocatedOutputBufferBytes = chirp.size * 4
-            )
-
-            // --- Inspect and DISABLE audio effects that corrupt echo data ---
-            val sessionId = activeRecorder.audioSessionId
-            effectsLog = disableHarmfulAudioEffects(sessionId)
-            Log.i(TAG, "[$scanTs] Audio effects: $effectsLog")
-
-            // Start the recorder before playback, then drain a pre-roll buffer.
-            val shortBuffer = ShortArray(totalRecordSamples)
-            activeRecorder.startRecording()
-            val preRollBuf = ShortArray(minBuf / 2)
-            drainPreRoll(activeRecorder, preRollBuf)
-            track.play()
-            Log.d(TAG, "[$scanTs] track.play() fired after recorder pre-roll")
-
-            var readTotal = 0
-            var firstReadAttempts = 0
-            while (readTotal < totalRecordSamples) {
-                val read = activeRecorder.read(
-                    shortBuffer, readTotal, totalRecordSamples - readTotal,
-                    AudioRecord.READ_BLOCKING
-                )
-                when {
-                    read > 0 -> readTotal += read
-                    read == AudioRecord.ERROR_INVALID_OPERATION && readTotal == 0 && firstReadAttempts < 3 -> {
-                        firstReadAttempts++
-                        Log.w(TAG, "[$scanTs] First read returned ERROR_INVALID_OPERATION, retry $firstReadAttempts/3")
-                        Thread.sleep(5)
-                    }
-                    read == AudioRecord.ERROR_DEAD_OBJECT ->
-                        throw IllegalStateException("AudioRecord dead object — hardware disconnected")
-                    else -> throw IllegalStateException("AudioRecord.read failed with code $read")
-                }
-            }
-
-            var sumSquares = 0.0
-            var clipCount = 0
-            for (i in 0 until totalRecordSamples) {
-                val sample = shortBuffer[i] / 32768.0f
-                recordedBuffer[i] = sample
-                val absVal = abs(sample)
-                if (absVal > maxAmp) maxAmp = absVal
-                if (absVal >= 0.999f) clipCount++
-                sumSquares += sample.toDouble() * sample.toDouble()
-            }
-            rms = sqrt(sumSquares / totalRecordSamples).toFloat()
-            clipPercentage = (clipCount.toFloat() / totalRecordSamples) * 100f
-        } finally {
-            try {
-                recorder?.let {
-                    try {
-                        if (it.recordingState == AudioRecord.RECORDSTATE_RECORDING) it.stop()
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Could not stop AudioRecord cleanly", error)
-                    }
-                    try {
-                        it.release()
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Could not release AudioRecord cleanly", error)
-                    }
-                }
-            } finally {
-                try {
-                    track.release()
-                } catch (error: Exception) {
-                    Log.w(TAG, "Could not release AudioTrack cleanly", error)
-                }
-            }
-            Log.d(TAG, "[$scanTs] Audio hardware released")
-        }
-
-        Log.i(TAG, "[$scanTs] Mic peak=${"%.4f".format(maxAmp)} rms=${"%.4f".format(rms)} clip=${"%.2f".format(clipPercentage)}%")
+        Log.i(TAG, "[$scanTs] source=${captureResult.sourceName} Mic peak=${"%.4f".format(maxAmp)} rms=${"%.4f".format(rms)} clip=${"%.2f".format(clipPercentage)}%")
 
         // --- Priority-4: early exit on silent recording --------------------
         if (maxAmp < MIN_MIC_THRESHOLD) {
@@ -487,8 +350,8 @@ class SonarEngine(private val context: Context) {
             Log.w(TAG, "[$scanTs] $msg")
         }
 
-        // --- Priority-6: Matched filter ------------------------------------
-        val filterResult = matchedFilter(recordedBuffer, chirp)
+        // --- Priority-6: Matched filter (already computed during source selection) ---
+        val filterResult = captureResult.filterResult ?: matchedFilter(bandPassUltrasonic(recordedBuffer), chirp)
 
         if (filterResult.maxAbsVal < 1e-6f) {
             throw ScanFailureException(
@@ -540,10 +403,14 @@ class SonarEngine(private val context: Context) {
             Log.w(TAG, "[$scanTs] $msg")
         }
 
-        // --- Raw mic STFT spectrogram (visualisation only) -----------------
+        // --- Raw mic STFT spectrogram (visualisation only — skipped for game scans) ---
         val rawSpecFrames = 128
         val rawSpecBins   = 128
-        val rawSpectrogram = computeRawSpectrogram(recordedBuffer, rawSpecFrames, rawSpecBins)
+        val rawSpectrogram = if (includeVisualSpectrogram) {
+            computeRawSpectrogram(recordedBuffer, rawSpecFrames, rawSpecBins)
+        } else {
+            FloatArray(0)
+        }
 
         // --- Mel spectrogram on TRIMMED IR for ONNX input ------------------
         val melSpec = computeMelSpectrogram(trimmedIr)
@@ -621,6 +488,354 @@ class SonarEngine(private val context: Context) {
             correlationPeakToSidelobeRmsRatio = filterResult.peakToSidelobeRmsRatio,
             audioCaptureConfiguration = captureConfiguration
         )
+    }
+
+    // -----------------------------------------------------------------------
+    // AudioTrack initialisation with PCM_FLOAT / PCM_16BIT & STATIC / STREAM fallback
+    // -----------------------------------------------------------------------
+
+    private data class PreparedChirpTrack(
+        val track: AudioTrack,
+        val encodingName: String,
+        val bufferBytes: Int,
+        val isStream: Boolean,
+        val remainingPcm16: ShortArray?,
+        val remainingOffset: Int
+    )
+
+    private fun prepareChirpTrack(chirp: FloatArray): PreparedChirpTrack {
+        val attributesBuilder = AudioAttributes.Builder()
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            attributesBuilder.setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) {
+            // Prevent Samsung Dolby Atmos / Android Spatializer from phase-distorting 18-22 kHz chirps.
+            attributesBuilder.setSpatializationBehavior(AudioAttributes.SPATIALIZATION_BEHAVIOR_NEVER)
+        }
+        val attributes = attributesBuilder.build()
+
+        val attemptLogs = mutableListOf<String>()
+        val candidates = listOf(
+            Triple(AudioFormat.ENCODING_PCM_FLOAT, "PCM_FLOAT", AudioTrack.MODE_STATIC),
+            Triple(AudioFormat.ENCODING_PCM_16BIT, "PCM_16BIT", AudioTrack.MODE_STATIC),
+            Triple(AudioFormat.ENCODING_PCM_16BIT, "PCM_16BIT", AudioTrack.MODE_STREAM)
+        )
+
+        for ((encoding, encodingName, mode) in candidates) {
+            val bytesPerSample = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
+            val minBuf = AudioTrack.getMinBufferSize(
+                SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, encoding
+            )
+            if (minBuf <= 0) {
+                attemptLogs.add("$encodingName/$mode: minBuf=$minBuf")
+                continue
+            }
+            val rawBufBytes = max(chirp.size * bytesPerSample, minBuf)
+            val bufferBytes = ((rawBufBytes + bytesPerSample - 1) / bytesPerSample) * bytesPerSample
+
+            var candidateTrack: AudioTrack? = null
+            try {
+                candidateTrack = AudioTrack.Builder()
+                    .setAudioAttributes(attributes)
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(encoding)
+                            .setSampleRate(SAMPLE_RATE)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(bufferBytes)
+                    .setTransferMode(mode)
+                    .build()
+
+                if (candidateTrack.state != AudioTrack.STATE_INITIALIZED) {
+                    attemptLogs.add("$encodingName/$mode: state=${candidateTrack.state} buf=$bufferBytes")
+                    candidateTrack.release()
+                    continue
+                }
+
+                if (mode == AudioTrack.MODE_STATIC) {
+                    val sampleCount = bufferBytes / bytesPerSample
+                    val written = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                        val padded = if (sampleCount > chirp.size) chirp.copyOf(sampleCount) else chirp
+                        candidateTrack.write(padded, 0, padded.size, AudioTrack.WRITE_BLOCKING)
+                    } else {
+                        val padded = floatToPcm16(chirp, sampleCount)
+                        candidateTrack.write(padded, 0, padded.size, AudioTrack.WRITE_BLOCKING)
+                    }
+                    if (written != sampleCount) {
+                        attemptLogs.add("$encodingName/$mode: write=$written/$sampleCount")
+                        candidateTrack.release()
+                        continue
+                    }
+                    Log.i(TAG, "AudioTrack initialised ($encodingName, MODE_STATIC, buf=$bufferBytes)")
+                    candidateTrack.setVolume(AudioTrack.getMaxVolume())
+                    return PreparedChirpTrack(candidateTrack, encodingName, bufferBytes, false, null, 0)
+                } else {
+                    val pcm16 = floatToPcm16(chirp, chirp.size)
+                    val preWritten = candidateTrack.write(pcm16, 0, pcm16.size, AudioTrack.WRITE_NON_BLOCKING)
+                    if (preWritten < 0) {
+                        attemptLogs.add("$encodingName/$mode: preWrite=$preWritten")
+                        candidateTrack.release()
+                        continue
+                    }
+                    Log.i(TAG, "AudioTrack initialised ($encodingName, MODE_STREAM, buf=$bufferBytes, preWritten=$preWritten/${pcm16.size})")
+                    candidateTrack.setVolume(AudioTrack.getMaxVolume())
+                    return PreparedChirpTrack(candidateTrack, encodingName, bufferBytes, true, pcm16, preWritten)
+                }
+            } catch (error: RuntimeException) {
+                attemptLogs.add("$encodingName/$mode: ${error.javaClass.simpleName}(${error.message})")
+                try {
+                    candidateTrack?.release()
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        throw IllegalStateException(
+            "AudioTrack hardware failed to initialise (${attemptLogs.joinToString("; ")})"
+        )
+    }
+
+    private fun playPreparedTrack(prepared: PreparedChirpTrack) {
+        prepared.track.play()
+        val pcm16 = prepared.remainingPcm16
+        if (prepared.isStream && pcm16 != null && prepared.remainingOffset < pcm16.size) {
+            val remaining = pcm16.size - prepared.remainingOffset
+            val written = prepared.track.write(
+                pcm16, prepared.remainingOffset, remaining, AudioTrack.WRITE_BLOCKING
+            )
+            if (written < 0) {
+                throw IllegalStateException("AudioTrack stream write failed with code $written")
+            }
+        }
+    }
+
+    private data class CaptureSweepResult(
+        val recordedBuffer: FloatArray,
+        val maxAmp: Float,
+        val rms: Float,
+        val clipPercentage: Float,
+        val captureConfiguration: AudioCaptureConfiguration,
+        val effectsLog: EffectsLog,
+        val sourceName: String,
+        val filterResult: MatchedFilterResult? = null
+    )
+
+    private fun buildPreferredAudioSources(): List<Int> {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val supportsUnprocessed =
+            audioManager?.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+        // VOICE_RECOGNITION is Android CDD's flat-response, normal-gain path with AEC/NS/AGC off
+        // (essential on Samsung S24 Ultra where MIC applies ultrasonic roll-off/NS and UNPROCESSED
+        // can have -24 dB raw gain). Fall back to UNPROCESSED and MIC if chirp SNR is weak.
+        return if (supportsUnprocessed) {
+            listOf(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.UNPROCESSED,
+                MediaRecorder.AudioSource.MIC
+            )
+        } else {
+            listOf(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.MIC
+            )
+        }
+    }
+
+    private fun sourceLabel(audioSource: Int): String = when (audioSource) {
+        MediaRecorder.AudioSource.VOICE_RECOGNITION -> "VOICE_RECOGNITION"
+        MediaRecorder.AudioSource.UNPROCESSED -> "UNPROCESSED"
+        else -> "MIC"
+    }
+
+    private fun captureSweepWithFallback(
+        chirp: FloatArray,
+        totalRecordSamples: Int,
+        scanTs: String
+    ): CaptureSweepResult {
+        val sources = buildPreferredAudioSources()
+        var lastError: Exception? = null
+        var bestResult: CaptureSweepResult? = null
+        var bestScore = -1f
+
+        for ((idx, source) in sources.withIndex()) {
+            try {
+                val rawResult = captureSweepWithSource(chirp, totalRecordSamples, source, scanTs)
+                val filteredBuf = bandPassUltrasonic(rawResult.recordedBuffer)
+                val filter = matchedFilter(filteredBuf, chirp)
+                val evaluated = rawResult.copy(filterResult = filter)
+                val snr = filter.peakToSidelobeRmsRatio ?: 0f
+                val score = if (rawResult.maxAmp < MIN_MIC_THRESHOLD) {
+                    0f
+                } else {
+                    val reflectionFactor = if (filter.peakIsAtStart) 0.35f else 1.0f
+                    snr * reflectionFactor + min(filter.maxAbsVal, 5f)
+                }
+
+                if (score > bestScore) {
+                    bestScore = score
+                    bestResult = evaluated
+                }
+
+                val cleanChirpCaptured =
+                    rawResult.maxAmp >= MIN_MIC_THRESHOLD &&
+                    filter.maxAbsVal >= 0.015f &&
+                    !filter.peakIsAtStart &&
+                    snr >= 4.2f
+
+                if (cleanChirpCaptured || idx == sources.lastIndex) {
+                    return bestResult ?: evaluated
+                }
+                Log.w(
+                    TAG,
+                    "[$scanTs] AudioSource ${rawResult.sourceName} weak chirp capture " +
+                        "(maxAmp=${"%.4f".format(rawResult.maxAmp)}, corr=${"%.4f".format(filter.maxAbsVal)}, " +
+                        "snr=${"%.2f".format(snr)}, peakAtStart=${filter.peakIsAtStart}); " +
+                        "trying ${sourceLabel(sources[idx + 1])}"
+                )
+            } catch (error: Exception) {
+                lastError = error
+                Log.w(
+                    TAG,
+                    "[$scanTs] AudioSource ${sourceLabel(source)} failed: ${error.message}"
+                )
+                if (idx == sources.lastIndex && bestResult == null) {
+                    throw error
+                }
+            }
+        }
+        return bestResult ?: throw (lastError ?: IllegalStateException("Microphone hardware failed to initialise"))
+    }
+
+    private fun captureSweepWithSource(
+        chirp: FloatArray,
+        totalRecordSamples: Int,
+        audioSource: Int,
+        scanTs: String
+    ): CaptureSweepResult {
+        val srcName = sourceLabel(audioSource)
+        val preparedTrack = prepareChirpTrack(chirp)
+        val track = preparedTrack.track
+        var recorder: AudioRecord? = null
+        try {
+            val minBuf = AudioRecord.getMinBufferSize(
+                SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+            )
+            if (minBuf <= 0) {
+                throw IllegalStateException(
+                    "AudioRecord configuration not supported on this device (minBuf=$minBuf)"
+                )
+            }
+
+            val recBufBytes = max(minBuf * 2, totalRecordSamples * 2)
+            val activeRecorder = AudioRecord(
+                audioSource,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                recBufBytes
+            )
+            recorder = activeRecorder
+            if (activeRecorder.state != AudioRecord.STATE_INITIALIZED) {
+                throw IllegalStateException("Microphone hardware failed to initialise ($srcName)")
+            }
+
+            val captureConfiguration = AudioCaptureConfiguration(
+                actualInputSampleRateHz = activeRecorder.sampleRate,
+                actualInputChannelCount = activeRecorder.channelCount,
+                audioSource = srcName,
+                minimumInputBufferBytes = minBuf,
+                allocatedInputBufferBytes = recBufBytes,
+                actualOutputSampleRateHz = track.sampleRate,
+                outputChannelCount = track.channelCount,
+                outputEncoding = preparedTrack.encodingName,
+                allocatedOutputBufferBytes = preparedTrack.bufferBytes
+            )
+
+            val effectsLog = disableHarmfulAudioEffects(activeRecorder.audioSessionId)
+            Log.i(TAG, "[$scanTs] source=$srcName Audio effects: $effectsLog")
+
+            val shortBuffer = ShortArray(totalRecordSamples)
+            activeRecorder.startRecording()
+            // Drain ~60 ms pre-roll so OEM mics (e.g. Samsung S24 Ultra) finish startup mute/ramp before chirp plays.
+            val preRollSamples = max(minBuf / 2, (SAMPLE_RATE * 0.06f).toInt())
+            drainPreRoll(activeRecorder, preRollSamples)
+            playPreparedTrack(preparedTrack)
+            Log.d(TAG, "[$scanTs] track.play() fired ($srcName)")
+
+            var readTotal = 0
+            var firstReadAttempts = 0
+            while (readTotal < totalRecordSamples) {
+                val read = activeRecorder.read(
+                    shortBuffer, readTotal, totalRecordSamples - readTotal,
+                    AudioRecord.READ_BLOCKING
+                )
+                when {
+                    read > 0 -> readTotal += read
+                    read == AudioRecord.ERROR_INVALID_OPERATION && readTotal == 0 && firstReadAttempts < 3 -> {
+                        firstReadAttempts++
+                        Log.w(TAG, "[$scanTs] First read returned ERROR_INVALID_OPERATION, retry $firstReadAttempts/3")
+                        Thread.sleep(5)
+                    }
+                    read == AudioRecord.ERROR_DEAD_OBJECT ->
+                        throw IllegalStateException("AudioRecord dead object — hardware disconnected")
+                    else -> throw IllegalStateException("AudioRecord.read failed with code $read")
+                }
+            }
+
+            val recordedBuffer = FloatArray(totalRecordSamples)
+            var maxAmp = 0f
+            var sumSquares = 0.0
+            var clipCount = 0
+            for (i in 0 until totalRecordSamples) {
+                val sample = shortBuffer[i] / 32768.0f
+                recordedBuffer[i] = sample
+                val absVal = abs(sample)
+                if (absVal > maxAmp) maxAmp = absVal
+                if (absVal >= 0.999f) clipCount++
+                sumSquares += sample.toDouble() * sample.toDouble()
+            }
+            val rms = sqrt(sumSquares / totalRecordSamples).toFloat()
+            val clipPercentage = (clipCount.toFloat() / totalRecordSamples) * 100f
+
+            return CaptureSweepResult(
+                recordedBuffer, maxAmp, rms, clipPercentage, captureConfiguration, effectsLog, srcName
+            )
+        } finally {
+            try {
+                recorder?.let {
+                    try {
+                        if (it.recordingState == AudioRecord.RECORDSTATE_RECORDING) it.stop()
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not stop AudioRecord cleanly", error)
+                    }
+                    try {
+                        it.release()
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not release AudioRecord cleanly", error)
+                    }
+                }
+            } finally {
+                try {
+                    track.release()
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not release AudioTrack cleanly", error)
+                }
+            }
+            Log.d(TAG, "[$scanTs] Audio hardware released ($srcName)")
+        }
+    }
+
+    private fun floatToPcm16(samples: FloatArray, targetSize: Int): ShortArray {
+        val out = ShortArray(targetSize)
+        val count = min(samples.size, targetSize)
+        for (i in 0 until count) {
+            out[i] = (samples[i].coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
+        }
+        return out
     }
 
     // -----------------------------------------------------------------------
@@ -705,14 +920,70 @@ class SonarEngine(private val context: Context) {
     // Priority-1: Pre-roll drain — confirm recorder is live before playback
     // -----------------------------------------------------------------------
 
-    private fun drainPreRoll(recorder: AudioRecord, buf: ShortArray) {
-        // Read one chunk non-blockingly; ignore errors — this is a best-effort
-        // hardware warm-up drain, not a data collection step.
+    private fun drainPreRoll(recorder: AudioRecord, targetSamples: Int) {
+        if (targetSamples <= 0) return
+        val chunk = ShortArray(min(targetSamples, 1024))
+        var drained = 0
+        var attempts = 0
         try {
-            recorder.read(buf, 0, buf.size)
+            while (drained < targetSamples && attempts < 12) {
+                val read = recorder.read(chunk, 0, min(chunk.size, targetSamples - drained), AudioRecord.READ_BLOCKING)
+                if (read > 0) {
+                    drained += read
+                } else {
+                    attempts++
+                    Thread.sleep(3)
+                }
+            }
         } catch (e: Exception) {
             Log.d(TAG, "Pre-roll drain exception (non-fatal): ${e.message}")
         }
+    }
+
+    /**
+     * Zero-phase FFT band-pass filter retaining [16.5 kHz .. 23.2 kHz] around the 18-22 kHz chirp.
+     * Rejects low-frequency room/HVAC/handling noise that otherwise masks weak ultrasonic echoes on phones.
+     */
+    internal fun bandPassUltrasonic(
+        signal: FloatArray,
+        fLowHz: Float = 16500f,
+        fHighHz: Float = 23200f
+    ): FloatArray {
+        if (signal.isEmpty()) return signal
+        var nFft = 1
+        while (nFft < signal.size) nFft = nFft shl 1
+
+        val fft = FloatFFT_1D(nFft.toLong())
+        val spec = FloatArray(nFft * 2)
+        for (i in signal.indices) spec[2 * i] = signal[i]
+
+        fft.complexForward(spec)
+
+        val minBin = ((fLowHz / SAMPLE_RATE) * nFft).toInt().coerceIn(1, nFft / 2)
+        val maxBin = ((fHighHz / SAMPLE_RATE) * nFft).toInt().coerceIn(minBin, nFft / 2)
+
+        // Zero DC, Nyquist, and out-of-band bins while preserving conjugate symmetry.
+        spec[0] = 0f
+        spec[1] = 0f
+        for (k in 1 until minBin) {
+            spec[2 * k] = 0f
+            spec[2 * k + 1] = 0f
+            val sym = nFft - k
+            spec[2 * sym] = 0f
+            spec[2 * sym + 1] = 0f
+        }
+        for (k in (maxBin + 1)..(nFft / 2)) {
+            spec[2 * k] = 0f
+            spec[2 * k + 1] = 0f
+            if (k < nFft / 2) {
+                val sym = nFft - k
+                spec[2 * sym] = 0f
+                spec[2 * sym + 1] = 0f
+            }
+        }
+
+        fft.complexInverse(spec, true)
+        return FloatArray(signal.size) { i -> spec[2 * i] }
     }
 
     // -----------------------------------------------------------------------
@@ -727,17 +998,35 @@ class SonarEngine(private val context: Context) {
             return MatchedFilterResult(outNorm, outRaw, 0f, 0, 0, peakIsAtStart = false)
         }
 
-        val maxRefLen = ref.size
         val validFullWindowLen = echo.size - ref.size + 1
-        // Seed at 0f — a genuine peak detection must exceed this.
+        // FFT-accelerated cross-correlation: O(N log N) instead of O(N * M).
+        var nFft = 1
+        while (nFft < echo.size + ref.size) nFft = nFft shl 1
+
+        val fft = FloatFFT_1D(nFft.toLong())
+        val echoSpec = FloatArray(nFft * 2)
+        val refSpec = FloatArray(nFft * 2)
+        for (i in echo.indices) echoSpec[2 * i] = echo[i]
+        for (i in ref.indices) refSpec[2 * i] = ref[i]
+
+        fft.complexForward(echoSpec)
+        fft.complexForward(refSpec)
+
+        // Cross-correlation spectrum: E[k] * conj(R[k])
+        for (k in 0 until nFft) {
+            val reE = echoSpec[2 * k]
+            val imE = echoSpec[2 * k + 1]
+            val reR = refSpec[2 * k]
+            val imR = refSpec[2 * k + 1]
+            echoSpec[2 * k]     = reE * reR + imE * imR
+            echoSpec[2 * k + 1] = imE * reR - reE * imR
+        }
+        fft.complexInverse(echoSpec, true)
+
         var maxVal = 0f
         var maxIdx = 0
-
         for (i in 0 until validFullWindowLen) {
-            var sum = 0f
-            for (j in 0 until maxRefLen) {
-                sum += echo[i + j] * ref[j]
-            }
+            val sum = echoSpec[2 * i]
             outRaw[i] = sum
             val absSum = abs(sum)
             if (absSum > maxVal) {
@@ -955,18 +1244,22 @@ class SonarEngine(private val context: Context) {
 
         var sMin = Float.MAX_VALUE
         var sMax = -Float.MAX_VALUE
+        val fft = FloatFFT_1D(N_FFT.toLong())
+        val fftBuf = FloatArray(N_FFT * 2)
+        val minBin = binIdx.first()
+        val maxBin = min(binIdx.last() + 1, N_FFT / 2)
 
         for (f in 0 until nFrames) {
             val start = (f * hop).coerceIn(0, paddedSignal.size - N_FFT)
+            fftBuf.fill(0f)
+            for (n in 0 until N_FFT) {
+                fftBuf[2 * n] = paddedSignal[start + n] * window[n]
+            }
+            fft.complexForward(fftBuf)
             val power = FloatArray(N_FFT / 2 + 1)
-            for (k in binIdx.first() until min(binIdx.last() + 1, N_FFT / 2)) {
-                var re = 0f; var im = 0f
-                val omega = 2.0 * Math.PI * k / N_FFT
-                for (n in 0 until N_FFT) {
-                    val sample = paddedSignal[start + n] * window[n]
-                    re += (sample * cos(omega * n)).toFloat()
-                    im -= (sample * sin(omega * n)).toFloat()
-                }
+            for (k in minBin until maxBin) {
+                val re = fftBuf[2 * k]
+                val im = fftBuf[2 * k + 1]
                 power[k] = re * re + im * im
             }
             for (m in 0 until N_MELS) {

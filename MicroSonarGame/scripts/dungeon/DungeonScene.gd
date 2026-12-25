@@ -30,6 +30,7 @@ var _player: CharacterBody2D = null
 var _exit_locked: bool = false
 
 func _ready() -> void:
+	RPGTheme.apply_to($UI/SafeArea/Content)
 	_profile = _get_profile_from_params()
 
 	generator.generation_finished.connect(_on_generation_finished)

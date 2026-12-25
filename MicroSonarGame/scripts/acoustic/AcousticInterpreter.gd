@@ -90,17 +90,54 @@ static func to_dungeon_params(data: AcousticData) -> Dictionary:
 	var confidence: float = interp["confidence_score"]
 	var neutral: Dictionary = _default_dungeon_params()
 
+	# Experimental ML room dimension & surface material integration.
+	# Even when RT60 decay is unreliable (CATEGORY_UNCERTAIN) on short mobile scans,
+	# a non-failed scan with plausible ONNX dimensions or confident material still shapes the dungeon.
+	var can_use_ml: bool = data != null and not data.is_failed() and data.mic_peak_amplitude >= 0.005
+	var use_ml_dims: bool = can_use_ml and data.dims_plausible
+	var use_ml_material: bool = can_use_ml and data.material_confidence >= 0.35
+	var ml_size_factor: float = 1.0
+	var ml_aspect_ratio: float = 1.0
+	var ml_room_offset: int = 0
+	if use_ml_dims:
+		var area_m2: float = data.width_m * data.length_m
+		ml_size_factor = clampf((data.width_m + data.length_m) / 10.0, 0.75, 1.50)
+		ml_aspect_ratio = clampf(data.width_m / maxf(data.length_m, 0.5), 0.60, 1.65)
+		if area_m2 >= 45.0:
+			ml_room_offset = 2
+		elif area_m2 >= 24.0:
+			ml_room_offset = 1
+		elif area_m2 <= 9.0:
+			ml_room_offset = -1
+
 	if category == CATEGORY_UNCERTAIN:
 		neutral["interpreted_category"] = CATEGORY_UNCERTAIN
 		neutral["interpreted_label"]    = interp["category_label"]
 		neutral["confidence_score"]     = confidence
 		neutral["confidence_tier"]      = interp["confidence_tier"]
 		neutral["quality_notes"]        = interp["quality_notes"]
+		if use_ml_dims:
+			neutral["use_ml_dims"]      = true
+			neutral["ml_width_m"]       = data.width_m
+			neutral["ml_length_m"]      = data.length_m
+			neutral["ml_height_m"]      = data.height_m
+			neutral["ml_aspect_ratio"]  = lerpf(1.0, ml_aspect_ratio, 0.75)
+			neutral["room_size_bias"]   = lerpf(1.0, ml_size_factor, 0.45)
+			neutral["room_count"]       = clampi(int(neutral["room_count"]) + ml_room_offset, 4, 15)
+		if use_ml_material:
+			neutral["use_ml_material"]     = true
+			neutral["surface_material"]    = data.dominant_material
+			neutral["material_confidence"] = data.material_confidence
 		return neutral
 
 	var target: Dictionary = _target_params_for_category(category)
 	# Weight influence by confidence in [0.35 .. 1.0] so low-medium scans soften extremes
 	var weight: float = clampf((confidence - 0.35) / 0.65, 0.25, 1.0)
+
+	var base_bias: float = lerpf(neutral["room_size_bias"], target["room_size_bias"], weight)
+	var final_bias: float = lerpf(base_bias, base_bias * ml_size_factor, 0.45 * weight) if use_ml_dims else base_bias
+	var base_rooms: int = roundi(lerpf(float(neutral["room_count"]), float(target["room_count"]), weight))
+	var final_rooms: int = clampi(base_rooms + roundi(float(ml_room_offset) * weight), 4, 16) if use_ml_dims else base_rooms
 
 	return {
 		"interpreted_category":    category,
@@ -108,18 +145,24 @@ static func to_dungeon_params(data: AcousticData) -> Dictionary:
 		"confidence_score":        confidence,
 		"confidence_tier":         interp["confidence_tier"],
 		"quality_notes":           interp["quality_notes"],
-		"room_count":              roundi(lerpf(float(neutral["room_count"]), float(target["room_count"]), weight)),
+		"room_count":              final_rooms,
 		"map_scale":               lerpf(neutral["map_scale"], target["map_scale"], weight),
 		"corridor_width":          roundi(lerpf(float(neutral["corridor_width"]), float(target["corridor_width"]), weight)),
-		"room_size_bias":          lerpf(neutral["room_size_bias"], target["room_size_bias"], weight),
+		"room_size_bias":          final_bias,
+		"ml_aspect_ratio":         lerpf(1.0, ml_aspect_ratio, weight) if use_ml_dims else 1.0,
 		"room_shape_variation":    lerpf(neutral["room_shape_variation"], target["room_shape_variation"], weight),
 		"extra_loop_chance":       lerpf(neutral["extra_loop_chance"], target["extra_loop_chance"], weight),
 		"obstacle_density":        lerpf(neutral["obstacle_density"], target["obstacle_density"], weight),
 		"obstacle_style":          target["obstacle_style"] if weight >= 0.45 else "neutral",
 		"visual_theme":            target["visual_theme"] if weight >= 0.45 else "uncertain",
 		"reverb_level":            data.suggested_audio_reverb_level * weight,
-		"surface_material":        data.dominant_material if (data.dims_plausible and data.material_confidence >= 0.4) else "Drywall",
-		"use_ml_dims":             false,
+		"surface_material":        data.dominant_material if use_ml_material else "Drywall",
+		"material_confidence":     data.material_confidence if use_ml_material else 0.0,
+		"use_ml_material":         use_ml_material,
+		"use_ml_dims":             use_ml_dims,
+		"ml_width_m":              data.width_m,
+		"ml_length_m":             data.length_m,
+		"ml_height_m":             data.height_m,
 		"resource_spawn_weights":  target["resource_spawn_weights"],
 		"environment_label":       "%s (%s conf.)" % [interp["category_label"], interp["confidence_tier"].capitalize()],
 		"environment_tier":        category,
@@ -210,6 +253,7 @@ static func _default_dungeon_params() -> Dictionary:
 		"map_scale":               1.0,
 		"corridor_width":          3,
 		"room_size_bias":          1.0,
+		"ml_aspect_ratio":         1.0,
 		"room_shape_variation":    0.10,
 		"extra_loop_chance":       0.15,
 		"obstacle_density":        0.18,
@@ -217,7 +261,12 @@ static func _default_dungeon_params() -> Dictionary:
 		"visual_theme":            "uncertain",
 		"reverb_level":            0.0,
 		"surface_material":        "Drywall",
+		"material_confidence":     0.0,
+		"use_ml_material":         false,
 		"use_ml_dims":             false,
+		"ml_width_m":              0.0,
+		"ml_length_m":             0.0,
+		"ml_height_m":             0.0,
 		"resource_spawn_weights":  {},
 		"environment_label":       "Uncertain / Low-confidence",
 		"environment_tier":        CATEGORY_UNCERTAIN,

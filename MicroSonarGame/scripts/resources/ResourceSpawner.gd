@@ -8,6 +8,15 @@ extends Node
 const RESOURCE_NODE_SCENE: PackedScene = preload("res://scenes/ResourceNode.tscn")
 const TILE_SIZE: int = 16
 
+## Experimental ONNX surface material spawn weight multipliers (scaled by material_confidence).
+const ML_MATERIAL_BOOSTS: Dictionary = {
+	"Concrete": {"stone_shard": 1.6, "iron_ore": 1.4},
+	"Glass":    {"glass_shard": 1.8, "echo_quartz": 1.4},
+	"Wood":     {"timber_scrap": 1.8, "amber_resin": 1.4},
+	"Carpet":   {"damp_moss": 1.8},
+	"Drywall":  {"stone_shard": 1.2, "copper_ore": 1.2},
+}
+
 signal resources_spawned(count: int)
 
 ## Pure planning method: returns an Array of Dictionaries:
@@ -31,8 +40,12 @@ func plan_spawns(map_data: DungeonMapData, profile: DungeonProfile, rng: RandomN
 
 	var weights: Array[float] = []
 	var total_weight: float = 0.0
+	var ml_boost_map: Dictionary = ML_MATERIAL_BOOSTS.get(profile.surface_material, {}) if profile.use_ml_material else {}
+	var ml_conf: float = clampf(profile.material_confidence, 0.0, 1.0)
 	for mat in materials:
 		var w: float = mat.get_spawn_weight(profile.interpreted_category, profile.confidence_score)
+		if ml_boost_map.has(mat.id):
+			w *= lerpf(1.0, float(ml_boost_map[mat.id]), ml_conf)
 		weights.append(w)
 		total_weight += w
 

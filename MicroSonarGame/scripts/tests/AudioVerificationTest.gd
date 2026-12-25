@@ -13,6 +13,7 @@ func _check(condition: bool, message: String) -> void:
 		push_error("[AudioVerificationTest] " + message)
 
 func _run_checks() -> void:
+	await process_frame
 	var audio: Node = root.get_node_or_null("AudioManager")
 	_check(audio != null, "AudioManager autoload is missing")
 	if audio == null:
@@ -44,8 +45,10 @@ func _run_checks() -> void:
 	_check(ui_button.pressed.is_connected(audio._on_ui_pressed), "UI button event is not connected to audio")
 	ui_button.pressed.emit()
 	ui_button.queue_free()
-	_check(CraftingManager.craft_succeeded.is_connected(audio._on_craft_succeeded), "Craft success event is not connected to audio")
-	CraftingManager.craft_succeeded.emit("test_recipe", "test_item")
+	var craft_mgr: Node = root.get_node_or_null("CraftingManager")
+	_check(craft_mgr != null and craft_mgr.craft_succeeded.is_connected(audio._on_craft_succeeded), "Craft success event is not connected to audio")
+	if craft_mgr != null:
+		craft_mgr.craft_succeeded.emit("test_recipe", "test_item")
 
 	var old_master: float = audio.master_volume
 	var old_sfx: float = audio.sfx_volume
@@ -70,21 +73,23 @@ func _run_checks() -> void:
 	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Resume did not unmute dungeon bus")
 
 	# Scan suppresses gameplay audio, then the completion event restores it.
+	var acoustic_mgr: Node = root.get_node_or_null("AcousticManager")
+	_check(acoustic_mgr != null, "AcousticManager autoload is missing")
 	audio.begin_acoustic_scan()
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Scan did not mute dungeon bus")
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "Scan did not mute SFX bus")
-	AcousticManager.scan_completed.emit(AcousticData.new())
+	acoustic_mgr.scan_completed.emit(AcousticData.new())
 	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Scan completion did not restore dungeon bus")
 
 	# A timeout is reported before the native capture worker is idle.
-	AcousticManager.native_scan_started.emit()
-	AcousticManager.scan_started.emit()
-	AcousticManager.scan_failed.emit("SCAN_TIMEOUT", "Wait for capture cleanup.")
+	acoustic_mgr.native_scan_started.emit()
+	acoustic_mgr.scan_started.emit()
+	acoustic_mgr.scan_failed.emit("SCAN_TIMEOUT", "Wait for capture cleanup.")
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Timeout restored audio before native capture became idle")
-	AcousticManager.scan_started.emit()
-	AcousticManager.scan_completed.emit(AcousticData.new())
+	acoustic_mgr.scan_started.emit()
+	acoustic_mgr.scan_completed.emit(AcousticData.new())
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Mock fallback restored audio while native capture was still active")
-	AcousticManager.device_scan_idle.emit()
+	acoustic_mgr.device_scan_idle.emit()
 	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Native idle did not restore audio after timeout")
 
 	# Reverb tracks DungeonProfile.reverb_level, with the documented safe cap.

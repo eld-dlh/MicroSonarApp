@@ -149,9 +149,9 @@ static func validation_error(d: Dictionary) -> String:
 		["sample_rate_hz", 48000], ["chirp_frequency_start_hz", 18000],
 		["chirp_frequency_end_hz", 22000], ["chirp_duration_ms", 100]
 	]:
-		if typeof(device[config[0]]) != TYPE_INT or device[config[0]] != config[1]:
+		if not _is_whole_int(device[config[0]]) or int(device[config[0]]) != int(config[1]):
 			return "Invalid device audio configuration."
-	if typeof(device["recording_duration_ms"]) != TYPE_INT or not [600, 1500].has(device["recording_duration_ms"]):
+	if not _is_whole_int(device["recording_duration_ms"]) or not [600, 1500].has(int(device["recording_duration_ms"])):
 		return "Invalid recording duration."
 	for index in range(5, device_keys.size()):
 		var key: String = device_keys[index]
@@ -300,8 +300,16 @@ static func _is_finite_number(value: Variant) -> bool:
 static func _number_in(value: Variant, minimum: float, maximum: float) -> bool:
 	return _is_finite_number(value) and float(value) >= minimum and float(value) <= maximum
 
+static func _is_whole_int(value: Variant) -> bool:
+	if typeof(value) == TYPE_INT:
+		return true
+	if typeof(value) == TYPE_FLOAT:
+		var f := float(value)
+		return is_finite(f) and is_equal_approx(f, round(f))
+	return false
+
 static func _integer_at_least(value: Variant, minimum: int) -> bool:
-	return typeof(value) == TYPE_INT and value >= minimum
+	return _is_whole_int(value) and int(value) >= minimum
 
 static func _all_strings(value: Variant) -> bool:
 	if typeof(value) != TYPE_ARRAY:

@@ -9,6 +9,7 @@ var seed_value: int = 0
 var width: int = 80
 var height: int = 60
 var visual_theme: String = "uncertain"
+var surface_material: String = "Drywall"
 
 var rooms: Array[Rect2i] = []
 var corridors: Array[Rect2i] = []

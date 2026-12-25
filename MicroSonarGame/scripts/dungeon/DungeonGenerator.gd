@@ -39,6 +39,7 @@ func build_map_data(profile: DungeonProfile) -> DungeonMapData:
 			preferred_shape_archetype
 		)
 		if preset_data != null:
+			preset_data.surface_material = profile.surface_material
 			_last_map_data = preset_data
 			return preset_data
 
@@ -47,6 +48,7 @@ func build_map_data(profile: DungeonProfile) -> DungeonMapData:
 	data.width = RoomGenerator.MAP_WIDTH
 	data.height = RoomGenerator.MAP_HEIGHT
 	data.visual_theme = profile.visual_theme
+	data.surface_material = profile.surface_material
 
 	_rng.seed = profile.random_seed
 

@@ -47,6 +47,13 @@ const THEME_WALL_TINTS: Dictionary = {
 	"open_weak": Color(0.88, 0.94, 0.91, 1.0),
 	"uncertain": Color(0.93, 0.91, 0.88, 1.0),
 }
+const MATERIAL_TINTS: Dictionary = {
+	"Concrete": Color(0.92, 0.95, 1.02, 1.0),
+	"Wood": Color(1.06, 0.94, 0.84, 1.0),
+	"Carpet": Color(1.02, 0.92, 1.02, 1.0),
+	"Glass": Color(0.88, 1.04, 1.10, 1.0),
+	"Drywall": Color(1.00, 1.00, 1.00, 1.0),
+}
 
 func render(data: DungeonMapData) -> void:
 	if floor_layer == null or wall_layer == null or decoration_layer == null:
@@ -56,8 +63,10 @@ func render(data: DungeonMapData) -> void:
 	floor_layer.clear()
 	wall_layer.clear()
 	decoration_layer.clear()
-	floor_layer.modulate = THEME_FLOOR_TINTS.get(data.visual_theme, Color.WHITE)
-	wall_layer.modulate = THEME_WALL_TINTS.get(data.visual_theme, Color.WHITE)
+	var use_mat_tint: bool = data.visual_theme != "uncertain" or data.surface_material != "Drywall"
+	var mat_tint: Color = MATERIAL_TINTS.get(data.surface_material, Color.WHITE) if use_mat_tint else Color.WHITE
+	floor_layer.modulate = THEME_FLOOR_TINTS.get(data.visual_theme, Color.WHITE).lerp(mat_tint, 0.35)
+	wall_layer.modulate = THEME_WALL_TINTS.get(data.visual_theme, Color.WHITE).lerp(mat_tint, 0.25)
 	decoration_layer.modulate = Color.WHITE
 
 	var room_cells: Dictionary = {}
