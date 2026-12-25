@@ -1,5 +1,6 @@
-; Main Menu & Story Mode Hub — Pixel-art RPG title screen, Forge (Craft), and Inventory.
-; Preserves MenuCard, VBox/PlayButton, VBox/QuickPlayButton, VBox/QuitButton node paths.
+; Main Menu — 2D Pixel-Art Cozy Fantasy RPG Landscape Menu over animated Blacksmith workshop.
+; Preserves MenuCard, TopBar/InventoryIconButton, TopBar/CraftIconButton, VBox/PlayButton,
+; VBox/QuickPlayButton, VBox/QuitButton, StoryHubPanel, InventoryPanel, and CraftingPanel.
 [gd_scene load_steps=4 format=3 uid="uid://main_menu"]
 
 [ext_resource type="Script" path="res://scripts/ui/MainMenuUI.gd" id="1_mainmenuui"]
@@ -11,38 +12,76 @@ layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_mainmenuui")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="BlacksmithBackdrop" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.06, 0.05, 0.09, 0.52)
-
-[node name="Vignette" type="ColorRect" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-color = Color(0.08, 0.04, 0.05, 0.25)
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 6
+
+[node name="SoftVignette" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.08, 0.05, 0.04, 0.08)
+
+[node name="MenuCard" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -225.0
+offset_top = 10.0
+offset_right = 225.0
+offset_bottom = 86.0
+grow_horizontal = 2
+
+[node name="TitleBox" type="VBoxContainer" parent="MenuCard"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 0
+
+[node name="TitleLabel" type="Label" parent="MenuCard/TitleBox"]
+layout_mode = 2
+text = "MICROSONAR"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 36
+
+[node name="SubtitleLabel" type="Label" parent="MenuCard/TitleBox"]
+layout_mode = 2
+text = "The Echo Smithy"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 15
 
 [node name="TopBar" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -182.0
-offset_top = 24.0
-offset_right = -28.0
-offset_bottom = 92.0
+offset_left = -184.0
+offset_top = 18.0
+offset_right = -24.0
+offset_bottom = 86.0
+grow_horizontal = 0
 alignment = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="InventoryIconButton" type="Button" parent="TopBar"]
 layout_mode = 2
-custom_minimum_size = Vector2(68, 68)
+custom_minimum_size = Vector2(66, 66)
 tooltip_text = "Inventory (I)"
 
 [node name="CountBadge" type="Label" parent="TopBar/InventoryIconButton"]
@@ -63,81 +102,98 @@ theme_override_font_sizes/font_size = 16
 
 [node name="CraftIconButton" type="Button" parent="TopBar"]
 layout_mode = 2
-custom_minimum_size = Vector2(68, 68)
+custom_minimum_size = Vector2(66, 66)
 tooltip_text = "Echo Forge — Craft (C)"
 
-[node name="MenuCard" type="PanelContainer" parent="."]
+[node name="LeftRail" type="VBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
+anchors_preset = 4
 anchor_top = 0.5
-anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -400.0
-offset_top = -320.0
-offset_right = 400.0
-offset_bottom = 320.0
+offset_left = 18.0
+offset_top = -290.0
+offset_right = 136.0
+offset_bottom = 290.0
+grow_vertical = 2
+alignment = 1
+theme_override_constants/separation = 14
+
+[node name="RightRail" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -136.0
+offset_top = -265.0
+offset_right = -18.0
+offset_bottom = 315.0
+grow_horizontal = 0
+grow_vertical = 2
+alignment = 1
+theme_override_constants/separation = 14
 
 [node name="VBox" type="VBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
+anchors_preset = 7
 anchor_left = 0.5
-anchor_top = 0.5
+anchor_top = 1.0
 anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -320.0
-offset_top = -270.0
-offset_right = 320.0
-offset_bottom = 270.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -178.0
+offset_right = 220.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
 alignment = 1
-theme_override_constants/separation = 18
-
-[node name="PortraitRow" type="HBoxContainer" parent="VBox"]
-layout_mode = 2
-alignment = 1
-
-[node name="HeroEmblem" type="TextureRect" parent="VBox/PortraitRow"]
-layout_mode = 2
-custom_minimum_size = Vector2(96, 96)
-expand_mode = 1
-stretch_mode = 5
-
-[node name="TitleLabel" type="Label" parent="VBox"]
-layout_mode = 2
-text = "MICROSONAR"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 64
-
-[node name="SubtitleLabel" type="Label" parent="VBox"]
-layout_mode = 2
-text = "The Echo Smithy"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 28
-
-[node name="Spacer" type="Control" parent="VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 18)
+theme_override_constants/separation = 10
 
 [node name="PlayButton" type="Button" parent="VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(460, 82)
-text = "Start Story Mode"
 name = "PlayButton"
+layout_mode = 2
+custom_minimum_size = Vector2(380, 94)
+size_flags_horizontal = 4
+text = "PLAY"
+theme_override_font_sizes/font_size = 46
+
+[node name="SubActions" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 14
 
 [node name="QuickPlayButton" type="Button" parent="VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(460, 82)
-text = "Quick Play (Mock)"
 name = "QuickPlayButton"
+layout_mode = 2
+custom_minimum_size = Vector2(210, 42)
+size_flags_horizontal = 4
+text = "Quick Play"
+theme_override_font_sizes/font_size = 19
 
 [node name="QuitButton" type="Button" parent="VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(460, 74)
-text = "Quit"
 name = "QuitButton"
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(140, 36)
+size_flags_horizontal = 4
+text = "Quit"
+theme_override_font_sizes/font_size = 17
+
+[node name="ModalScrim" type="ColorRect" parent="."]
+visible = false
+z_index = 18
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.05, 0.05, 0.50)
 
 [node name="StoryHubPanel" type="PanelContainer" parent="."]
 visible = false
+z_index = 22
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -148,6 +204,8 @@ offset_left = -430.0
 offset_top = -310.0
 offset_right = 430.0
 offset_bottom = 310.0
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="Margin" type="MarginContainer" parent="StoryHubPanel"]
 layout_mode = 2
@@ -260,6 +318,8 @@ theme_override_font_sizes/font_size = 20
 
 [node name="InventoryPanel" parent="." instance=ExtResource("2_inventorypanel")]
 layout_mode = 1
+z_index = 25
 
 [node name="CraftingPanel" parent="." instance=ExtResource("3_craftingpanel")]
 layout_mode = 1
+z_index = 25

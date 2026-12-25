@@ -60,7 +60,11 @@ const TAG_TO_SPEC: Dictionary = {
 	"barrel": [SOURCE_OBJECTS, Vector2i(2, 0)],
 	"crystal": [SOURCE_OBJECTS, Vector2i(4, 0)],
 }
-const TILE_EXIT_STAIRS := Vector2i(0, 0)
+# Unique 2x2 arched wooden Exit Door (walls_floor.png cols 7..8, rows 21..22)
+const TILE_EXIT_DOOR_TL := Vector2i(7, 21)
+const TILE_EXIT_DOOR_TR := Vector2i(8, 21)
+const TILE_EXIT_DOOR_BL := Vector2i(7, 22)
+const TILE_EXIT_DOOR_BR := Vector2i(8, 22)
 const YSORT_PROP_TAGS := {"crate": true, "barrel": true, "sack": true, "crystal": true}
 
 # The themes describe a provisional visual mood only. They do not represent
@@ -200,19 +204,18 @@ func render(data: DungeonMapData) -> void:
 			elif north_wall_cells.has(cell + Vector2i.LEFT) and not data.floor_cells.has(cell + Vector2i.RIGHT):
 				_wall_cap_layer.set_cell(above, SOURCE_WALLS_FLOOR, TILE_WALL_CAP_TR)
 
-	# 5. Embed flush 2x2 brick-padded doors/gates into wide solid north walls.
+	# 5. Embed occasional iron wall grates on non-exit rooms, then place the unique 2x2 wooden Exit Door.
 	_embed_north_wall_features(data, north_wall_cells)
+	_embed_exit_door(data)
 
-	# 6. Floor decorations & Y-sorted world props (keep entrance and exit clear).
+	# 6. Floor decorations & Y-sorted world props (keep entrance and exit threshold clear).
+	var exit_r: Vector2i = data.exit_cell + Vector2i.RIGHT
 	for cell in data.decorations:
-		if cell != data.entrance_cell and cell != data.exit_cell:
+		if cell != data.entrance_cell and cell != data.exit_cell and not (data.has_exit_door() and cell == exit_r):
 			_place_tag(cell, str(data.decorations[cell]))
 	for cell in data.obstacles:
-		if cell != data.entrance_cell and cell != data.exit_cell and absi(cell.x - data.entrance_cell.x) + absi(cell.y - data.entrance_cell.y) > 1:
+		if cell != data.entrance_cell and cell != data.exit_cell and not (data.has_exit_door() and cell == exit_r) and absi(cell.x - data.entrance_cell.x) + absi(cell.y - data.entrance_cell.y) > 1:
 			_place_tag(cell, str(data.obstacles[cell]))
-
-	if not data.rooms.is_empty():
-		decoration_layer.set_cell(data.exit_cell, SOURCE_OBJECTS, TILE_EXIT_STAIRS)
 
 func _tile_needs_floor_underlay(tile: Vector2i) -> bool:
 	return tile == TILE_WALL_CONVEX_BL or tile == TILE_WALL_CONVEX_BR or tile == TILE_WALL_NORTH_END_L or tile == TILE_WALL_NORTH_END_R or tile == TILE_WALL_NORTH_FACE
@@ -310,13 +313,32 @@ func _embed_north_wall_features(data: DungeonMapData, north_wall_cells: Dictiona
 		if data.floor_cells.has(c_tl) or data.floor_cells.has(c_tr) or data.wall_cells.has(c_tl) or data.wall_cells.has(c_tr):
 			continue
 		var pick: int = absi(data.seed_value + i * 31) % 3
-		var base_col: int = 5 if pick == 0 else (7 if pick == 1 else -1)
-		if base_col < 0:
+		if pick != 0:
 			continue
+		if data.has_exit_door():
+			var door_l: Vector2i = data.exit_door_cell
+			if wy == door_l.y and absi(mid_x - door_l.x) <= 2:
+				continue
+		# Decorative iron wall grate only — the arched wooden door is reserved solely for the Exit Door.
+		var base_col: int = 5
 		wall_layer.set_cell(c_bl, SOURCE_WALLS_FLOOR, Vector2i(base_col, 22))
 		wall_layer.set_cell(c_br, SOURCE_WALLS_FLOOR, Vector2i(base_col + 1, 22))
 		_wall_cap_layer.set_cell(c_tl, SOURCE_WALLS_FLOOR, Vector2i(base_col, 21))
 		_wall_cap_layer.set_cell(c_tr, SOURCE_WALLS_FLOOR, Vector2i(base_col + 1, 21))
+
+func _embed_exit_door(data: DungeonMapData) -> void:
+	if not data.has_exit_door() or wall_layer == null:
+		return
+	var door_l: Vector2i = data.exit_door_cell
+	var door_r: Vector2i = door_l + Vector2i.RIGHT
+	wall_layer.set_cell(door_l, SOURCE_WALLS_FLOOR, TILE_EXIT_DOOR_BL)
+	wall_layer.set_cell(door_r, SOURCE_WALLS_FLOOR, TILE_EXIT_DOOR_BR)
+	if _floor_underlay_layer != null:
+		_floor_underlay_layer.set_cell(door_l, SOURCE_WALLS_FLOOR, TILE_FLOOR_BASE)
+		_floor_underlay_layer.set_cell(door_r, SOURCE_WALLS_FLOOR, TILE_FLOOR_BASE)
+	if _wall_cap_layer != null:
+		_wall_cap_layer.set_cell(door_l + Vector2i.UP, SOURCE_WALLS_FLOOR, TILE_EXIT_DOOR_TL)
+		_wall_cap_layer.set_cell(door_r + Vector2i.UP, SOURCE_WALLS_FLOOR, TILE_EXIT_DOOR_TR)
 
 func _clear_props() -> void:
 	if props_parent == null:

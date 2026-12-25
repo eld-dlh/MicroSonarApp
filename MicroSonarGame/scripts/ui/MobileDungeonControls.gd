@@ -14,6 +14,9 @@ const ARROW_RECTS: Dictionary = {
 
 var _direction_buttons: Dictionary = {}
 var _interact_button: Button
+var _attack_button: Button
+var _lunge_button: Button
+var _spin_button: Button
 var _dpad: GridContainer
 var _touch_controls_available: bool = false
 
@@ -30,6 +33,8 @@ func _ready() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm != null:
 		gm.game_paused.connect(_on_game_paused)
+		if gm.has_signal("game_state_changed"):
+			gm.game_state_changed.connect(_on_game_state_changed)
 	call_deferred("_layout_controls")
 
 func set_controls_enabled(enabled: bool) -> void:
@@ -63,13 +68,58 @@ func _build_controls() -> void:
 	_add_direction_button("S", "move_down")
 	_add_spacer()
 
+	_spin_button = Button.new()
+	_spin_button.name = "SpinButton"
+	_spin_button.text = "Spin"
+	_spin_button.custom_minimum_size = Vector2(128, 76)
+	_spin_button.focus_mode = Control.FOCUS_NONE
+	_spin_button.modulate = Color(1.0, 0.96, 0.86, 0.94)
+	_spin_button.add_theme_font_size_override("font_size", 20)
+	var spin_tex := RPGTheme.make_atlas(RPGTheme.ICONS_SHEET_PATH, Rect2(64, 128, 16, 16))
+	if spin_tex != null:
+		_spin_button.icon = spin_tex
+		_spin_button.expand_icon = true
+		_spin_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_spin_button.pressed.connect(_trigger_player_spin)
+	add_child(_spin_button)
+
+	_lunge_button = Button.new()
+	_lunge_button.name = "LungeButton"
+	_lunge_button.text = "Lunge"
+	_lunge_button.custom_minimum_size = Vector2(128, 76)
+	_lunge_button.focus_mode = Control.FOCUS_NONE
+	_lunge_button.modulate = Color(0.92, 0.96, 1.0, 0.94)
+	_lunge_button.add_theme_font_size_override("font_size", 20)
+	var lunge_tex := RPGTheme.make_atlas(RPGTheme.ICONS_SHEET_PATH, Rect2(48, 128, 16, 16))
+	if lunge_tex != null:
+		_lunge_button.icon = lunge_tex
+		_lunge_button.expand_icon = true
+		_lunge_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_lunge_button.pressed.connect(_trigger_player_lunge)
+	add_child(_lunge_button)
+
+	_attack_button = Button.new()
+	_attack_button.name = "AttackButton"
+	_attack_button.text = "Slash"
+	_attack_button.custom_minimum_size = Vector2(128, 90)
+	_attack_button.focus_mode = Control.FOCUS_NONE
+	_attack_button.modulate = Color(1.0, 0.94, 0.90, 0.94)
+	_attack_button.add_theme_font_size_override("font_size", 22)
+	var sword_tex := RPGTheme.make_atlas(RPGTheme.ICONS_SHEET_PATH, Rect2(0, 128, 16, 16))
+	if sword_tex != null:
+		_attack_button.icon = sword_tex
+		_attack_button.expand_icon = true
+		_attack_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_attack_button.pressed.connect(_trigger_player_attack)
+	add_child(_attack_button)
+
 	_interact_button = Button.new()
 	_interact_button.name = "CollectButton"
 	_interact_button.text = "Collect"
-	_interact_button.custom_minimum_size = Vector2(164, 92)
+	_interact_button.custom_minimum_size = Vector2(128, 90)
 	_interact_button.focus_mode = Control.FOCUS_NONE
 	_interact_button.modulate = Color(1.0, 1.0, 1.0, 0.90)
-	_interact_button.add_theme_font_size_override("font_size", 24)
+	_interact_button.add_theme_font_size_override("font_size", 22)
 	_interact_button.pressed.connect(_interact_nearest_pickup)
 	add_child(_interact_button)
 
@@ -105,6 +155,40 @@ func _press_direction(action: String) -> void:
 func _release_direction(action: String) -> void:
 	Input.action_release(action)
 
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	var players := get_tree().get_nodes_in_group("player")
+	if players.is_empty():
+		return
+	var p: Node = players[0]
+	if _lunge_button != null and p.has_method("get_lunge_cooldown_remaining"):
+		var cd: float = float(p.call("get_lunge_cooldown_remaining"))
+		_lunge_button.disabled = cd > 0.0
+		_lunge_button.text = "%.1fs" % cd if cd > 0.0 else "Lunge"
+	if _spin_button != null and p.has_method("get_spin_cooldown_remaining"):
+		var cd: float = float(p.call("get_spin_cooldown_remaining"))
+		_spin_button.disabled = cd > 0.0
+		_spin_button.text = "%.1fs" % cd if cd > 0.0 else "Spin"
+
+func _trigger_player_attack() -> void:
+	var players := get_tree().get_nodes_in_group("player")
+	if players.is_empty():
+		return
+	players[0].call("perform_attack")
+
+func _trigger_player_lunge() -> void:
+	var players := get_tree().get_nodes_in_group("player")
+	if players.is_empty():
+		return
+	players[0].call("perform_lunge_attack")
+
+func _trigger_player_spin() -> void:
+	var players := get_tree().get_nodes_in_group("player")
+	if players.is_empty():
+		return
+	players[0].call("perform_spin_attack")
+
 func _interact_nearest_pickup() -> void:
 	var players := get_tree().get_nodes_in_group("player")
 	if players.is_empty():
@@ -116,10 +200,26 @@ func _layout_controls() -> void:
 		return
 	var viewport_size := size
 	_dpad.position = Vector2(20, viewport_size.y - 266)
-	_interact_button.position = Vector2(viewport_size.x - 184, viewport_size.y - 118)
+	if _spin_button != null:
+		_spin_button.position = Vector2(viewport_size.x - 280, viewport_size.y - 204)
+	if _lunge_button != null:
+		_lunge_button.position = Vector2(viewport_size.x - 144, viewport_size.y - 204)
+	if _attack_button != null:
+		_attack_button.position = Vector2(viewport_size.x - 280, viewport_size.y - 118)
+	_interact_button.position = Vector2(viewport_size.x - 144, viewport_size.y - 118)
 
 func _on_game_paused(paused: bool) -> void:
 	for action in _direction_buttons:
 		Input.action_release(str(action))
 	visible = _touch_controls_available and not paused
 	controls_visibility_changed.emit(visible)
+
+func _on_game_state_changed(state_name: String) -> void:
+	if state_name == "GAME_OVER" or state_name == "PAUSED":
+		for action in _direction_buttons:
+			Input.action_release(str(action))
+		visible = false
+		controls_visibility_changed.emit(false)
+	elif state_name == "IN_DUNGEON":
+		visible = _touch_controls_available
+		controls_visibility_changed.emit(visible)

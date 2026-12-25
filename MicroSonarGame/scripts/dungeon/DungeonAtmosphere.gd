@@ -139,7 +139,7 @@ func populate(
 	_spawn_wall_torches(map_data, rng)
 	_spawn_room_braziers_and_candles(map_data, room_cells, reserved, rng)
 	_spawn_crystal_clusters(map_data, theme, room_cells, reserved, rng)
-	_spawn_exit_portal_aura(map_data.exit_cell)
+	_spawn_exit_portal_aura(map_data)
 	_spawn_ambient_particles(map_data, theme, rng)
 
 func _clear() -> void:
@@ -163,6 +163,8 @@ func _build_reserved_cells(map_data: DungeonMapData, resources_container: Node2D
 		map_data.entrance_cell: true,
 		map_data.exit_cell: true,
 	}
+	if map_data.has_exit_door():
+		reserved[map_data.exit_cell + Vector2i.RIGHT] = true
 	for cell in map_data.obstacles:
 		reserved[cell] = true
 	for cell in map_data.decorations:
@@ -217,6 +219,9 @@ func _spawn_wall_torches(map_data: DungeonMapData, rng: RandomNumberGenerator) -
 
 	var placed_torches: Array[Vector2i] = []
 	for cell in north_walls:
+		if map_data.has_exit_door() and cell.y == map_data.exit_door_cell.y:
+			if absi(cell.x - map_data.exit_door_cell.x) <= 1 or absi(cell.x - (map_data.exit_door_cell.x + 1)) <= 1:
+				continue
 		var too_close := false
 		for prev in placed_torches:
 			if absi(cell.x - prev.x) + absi(cell.y - prev.y) < 6:
@@ -362,8 +367,10 @@ func _spawn_crystal_clusters(
 		light.position = pos
 		add_child(light)
 
-func _spawn_exit_portal_aura(exit_cell: Vector2i) -> void:
-	var pos := _cell_center(exit_cell)
+func _spawn_exit_portal_aura(map_data: DungeonMapData) -> void:
+	var pos: Vector2 = _cell_center(map_data.exit_cell)
+	if map_data.has_exit_door():
+		pos = Vector2((float(map_data.exit_door_cell.x) + 1.0) * TILE_SIZE, (float(map_data.exit_door_cell.y) + 1.0) * TILE_SIZE)
 	if _portal_frames != null:
 		var anim := AnimatedSprite2D.new()
 		anim.sprite_frames = _portal_frames

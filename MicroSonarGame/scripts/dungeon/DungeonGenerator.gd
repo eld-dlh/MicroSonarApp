@@ -94,6 +94,7 @@ func build_map_data(profile: DungeonProfile) -> DungeonMapData:
 				best_dist = distances[center]
 				best_exit = center
 		data.exit_cell = best_exit
+		DungeonMapData.resolve_exit_door(data)
 
 		# 7. Place profile-styled floor decorations and safe interior obstacles
 		_populate_decorations_and_obstacles(data, profile.obstacle_density, profile.obstacle_style)
@@ -168,8 +169,9 @@ func _populate_decorations_and_obstacles(data: DungeonMapData, obstacle_density:
 	elif obstacle_style == "sparse":
 		decor_prob = 0.03
 
+	var exit_r: Vector2i = data.exit_cell + Vector2i.RIGHT
 	for cell in data.floor_cells:
-		if cell == data.entrance_cell or cell == data.exit_cell:
+		if cell == data.entrance_cell or cell == data.exit_cell or (data.has_exit_door() and cell == exit_r):
 			continue
 		if critical_path.has(cell):
 			continue

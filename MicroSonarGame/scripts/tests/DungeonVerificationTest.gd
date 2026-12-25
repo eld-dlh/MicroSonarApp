@@ -131,7 +131,12 @@ func _run_all() -> void:
 					_assert(wall_tile != null and wall_tile.get_collision_polygons_count(0) > 0, "%s seed %d: wall tile has no collision at %s" % [key, visual_seed, cell])
 
 				_assert(visual_decorations.get_cell_source_id(visual_data.entrance_cell) == -1, "%s seed %d: entrance is covered" % [key, visual_seed])
-				_assert(visual_decorations.get_cell_source_id(visual_data.exit_cell) == 2, "%s seed %d: exit stairs are missing" % [key, visual_seed])
+				_assert(visual_decorations.get_cell_source_id(visual_data.exit_cell) == -1, "%s seed %d: old exit stairs should be removed" % [key, visual_seed])
+				_assert(visual_data.has_exit_door(), "%s seed %d: missing north-wall exit_door_cell" % [key, visual_seed])
+				if visual_data.has_exit_door():
+					_assert(visual_walls.get_cell_source_id(visual_data.exit_door_cell) == 0, "%s seed %d: exit door left tile missing" % [key, visual_seed])
+					_assert(visual_walls.get_cell_atlas_coords(visual_data.exit_door_cell) == Vector2i(7, 22), "%s seed %d: exit door left tile wrong coords" % [key, visual_seed])
+					_assert(visual_walls.get_cell_atlas_coords(visual_data.exit_door_cell + Vector2i.RIGHT) == Vector2i(8, 22), "%s seed %d: exit door right tile wrong coords" % [key, visual_seed])
 
 				var pickup_rng := RandomNumberGenerator.new()
 				pickup_rng.seed = visual_seed ^ 0x517CC1B7

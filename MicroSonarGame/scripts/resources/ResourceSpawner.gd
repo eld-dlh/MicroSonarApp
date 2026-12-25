@@ -37,6 +37,8 @@ func plan_spawns(map_data: DungeonMapData, profile: DungeonProfile, rng: RandomN
 		map_data.entrance_cell: true,
 		map_data.exit_cell: true,
 	}
+	if map_data.has_exit_door():
+		used_cells[map_data.exit_cell + Vector2i.RIGHT] = true
 
 	var weights: Array[float] = []
 	var total_weight: float = 0.0

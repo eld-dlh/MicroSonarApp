@@ -56,7 +56,24 @@ const RECT_ICON_BTN_FOCUS := Rect2(157, 13, 22, 22)
 const RECT_ICON_INVENTORY := Rect2(32, 0, 16, 16)
 const RECT_ICON_HAMMER := Rect2(0, 96, 16, 16)
 const RECT_ICON_HAMMER_GREEN := Rect2(16, 112, 16, 16)
-const RECT_ICON_ANVIL := Rect2(538, 391, 47, 39)
+const RECT_ICON_ANVIL := Rect2(538, 391, 42, 34)
+const RECT_ICON_MORTAR := Rect2(580, 388, 43, 37)
+const RECT_ICON_SPOOL := Rect2(491, 389, 33, 25)
+const RECT_CRAFT_FRAME_ANVIL := Rect2(7, 0, 198, 117)
+const RECT_CRAFT_FRAME_MORTAR := Rect2(7, 128, 198, 117)
+const RECT_CRAFT_FRAME_SPOOL := Rect2(7, 256, 198, 117)
+const RECT_CRAFT_WOOD_SLOT := Rect2(289, 17, 14, 14)
+const RECT_CRAFT_BTN_NORMAL := Rect2(210, 436, 43, 14)
+const RECT_CRAFT_BTN_HOVER := Rect2(258, 436, 43, 14)
+const RECT_CRAFT_BTN_PRESSED := Rect2(306, 436, 43, 14)
+const RECT_CRAFT_BTN_FOCUS := Rect2(354, 436, 43, 14)
+
+const CRAFTED_ITEM_ICON_RECTS: Dictionary = {
+	"resonance_prism": Rect2(32, 144, 16, 16),
+	"insulated_charm": Rect2(0, 144, 16, 16),
+	"echo_beacon": Rect2(64, 128, 16, 16),
+	"harmonic_core": Rect2(80, 160, 16, 16),
+}
 
 static var _cached_font: Font = null
 static var _cached_theme: Theme = null
@@ -119,6 +136,89 @@ static func get_inventory_icon() -> AtlasTexture:
 
 static func get_craft_anvil_icon() -> AtlasTexture:
 	return make_atlas(CRAFT_SHEET_PATH, RECT_ICON_ANVIL)
+
+static func get_craft_frame(station: String = "anvil") -> AtlasTexture:
+	var region := RECT_CRAFT_FRAME_ANVIL
+	match station:
+		"mortar":
+			region = RECT_CRAFT_FRAME_MORTAR
+		"spool":
+			region = RECT_CRAFT_FRAME_SPOOL
+	return make_atlas(CRAFT_SHEET_PATH, region)
+
+static func get_craft_station_icon(station: String = "anvil") -> AtlasTexture:
+	var region := RECT_ICON_ANVIL
+	match station:
+		"mortar":
+			region = RECT_ICON_MORTAR
+		"spool":
+			region = RECT_ICON_SPOOL
+	return make_atlas(CRAFT_SHEET_PATH, region)
+
+static func get_crafted_item_icon(object_id: String) -> AtlasTexture:
+	if CRAFTED_ITEM_ICON_RECTS.has(object_id):
+		return make_atlas(ICONS_SHEET_PATH, CRAFTED_ITEM_ICON_RECTS[object_id])
+	return get_craft_hammer_icon(true)
+
+static func create_craft_wood_slot_style(highlighted: bool = false, pad: float = 6.0) -> StyleBox:
+	var tex := make_atlas(CRAFT_SHEET_PATH, RECT_CRAFT_WOOD_SLOT)
+	if tex != null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = tex
+		sb.modulate_color = Color(1.16, 1.12, 1.0, 1.0) if highlighted else Color.WHITE
+		sb.texture_margin_left = 2.0
+		sb.texture_margin_top = 2.0
+		sb.texture_margin_right = 2.0
+		sb.texture_margin_bottom = 2.0
+		sb.content_margin_left = pad
+		sb.content_margin_top = pad
+		sb.content_margin_right = pad
+		sb.content_margin_bottom = pad
+		return sb
+	return _flat_panel(Color8(147, 114, 75, 255), COLOR_WOOD_DARK, 2, pad, pad)
+
+static func create_craft_action_button_style(state: String = "normal") -> StyleBox:
+	var rect := RECT_CRAFT_BTN_NORMAL
+	var tint := Color.WHITE
+	match state:
+		"hover":
+			rect = RECT_CRAFT_BTN_HOVER
+			tint = Color(1.08, 1.08, 1.02, 1.0)
+		"pressed":
+			rect = RECT_CRAFT_BTN_PRESSED
+			tint = Color(0.88, 0.92, 0.88, 1.0)
+		"focus":
+			rect = RECT_CRAFT_BTN_FOCUS
+		"disabled":
+			rect = RECT_CRAFT_BTN_NORMAL
+			tint = Color(0.55, 0.55, 0.55, 0.78)
+	var tex := make_atlas(CRAFT_SHEET_PATH, rect)
+	if tex != null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = tex
+		sb.modulate_color = tint
+		sb.texture_margin_left = 5.0
+		sb.texture_margin_top = 4.0
+		sb.texture_margin_right = 5.0
+		sb.texture_margin_bottom = 4.0
+		sb.content_margin_left = 12.0
+		sb.content_margin_top = 6.0
+		sb.content_margin_right = 12.0
+		sb.content_margin_bottom = 6.0
+		return sb
+	return create_button_style(state)
+
+static func apply_craft_action_button_style(btn: Button) -> void:
+	if btn == null:
+		return
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(st, create_craft_action_button_style(st))
+	btn.add_theme_color_override("font_color", COLOR_INK_DARK)
+	btn.add_theme_color_override("font_hover_color", COLOR_WOOD_DARK)
+	btn.add_theme_color_override("font_pressed_color", COLOR_WOOD_DARK)
+	btn.add_theme_color_override("font_focus_color", COLOR_WOOD_DARK)
+	btn.add_theme_color_override("font_disabled_color", Color(0.24, 0.22, 0.20, 0.82))
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 static func get_craft_hammer_icon(green: bool = false) -> AtlasTexture:
 	return make_atlas(

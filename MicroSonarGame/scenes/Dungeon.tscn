@@ -15,7 +15,7 @@
 [ext_resource type="Script" path="res://scripts/enemies/EnemySpawner.gd" id="11_enemyspawner"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
-size = Vector2(12, 12)
+size = Vector2(28, 14)
 
 [node name="Dungeon" type="Node2D"]
 y_sort_enabled = true
@@ -67,6 +67,7 @@ collision_layer = 0
 collision_mask = 1
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ExitPortal"]
+position = Vector2(8, -2)
 shape = SubResource("RectangleShape2D_exit")
 
 [node name="ExitLabel" type="Label" parent="ExitPortal"]

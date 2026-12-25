@@ -221,6 +221,7 @@ static func parse_layout_dict(raw: Dictionary, seed_val: int = 0, visual_theme_o
 	if not has_exit and not data.rooms.is_empty():
 		data.exit_cell = data.rooms[data.rooms.size() - 1].get_center()
 
+	DungeonMapData.resolve_exit_door(data)
 	return data
 
 static func _crack_tag_for_cell(cell: Vector2i, seed_val: int) -> String:

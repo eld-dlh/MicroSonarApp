@@ -1,7 +1,10 @@
-; Crafting Panel — lists recipes, required vs available materials, and Craft buttons.
-[gd_scene load_steps=2 format=3 uid="uid://crafting_panel"]
+; Crafting Panel — 3-column CraftPix pixel-art crafting bench (1089x644, 5.5x pixel scale).
+; Preserves Margin/VBox/Scroll/RecipeList node path for DungeonVerificationTest.gd.
+[gd_scene load_steps=3 format=3 uid="uid://crafting_panel"]
 
 [ext_resource type="Script" path="res://scripts/ui/CraftingPanelUI.gd" id="1_craftingui"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_root"]
 
 [node name="CraftingPanel" type="PanelContainer"]
 visible = false
@@ -10,54 +13,194 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -360.0
-offset_top = -300.0
-offset_right = 360.0
-offset_bottom = 300.0
+offset_left = -544.5
+offset_top = -322.0
+offset_right = 544.5
+offset_bottom = 322.0
 z_index = 20
+theme_override_styles/panel = SubResource("StyleBoxEmpty_root")
 script = ExtResource("1_craftingui")
 
-[node name="Margin" type="MarginContainer" parent="."]
+[node name="Layout" type="Control" parent="."]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+mouse_filter = 2
 
-[node name="VBox" type="VBoxContainer" parent="Margin"]
-layout_mode = 2
-theme_override_constants/separation = 12
+[node name="CraftFrame" type="TextureRect" parent="Layout"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 0
 
-[node name="HeaderRow" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 12
+[node name="TitleLabel" type="Label" parent="Layout"]
+layout_mode = 0
+offset_left = 360.0
+offset_top = 10.0
+offset_right = 648.0
+offset_bottom = 68.0
+text = "ECHO FORGE"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 28
 
-[node name="HeaderIcon" type="TextureRect" parent="Margin/VBox/HeaderRow"]
-layout_mode = 2
-custom_minimum_size = Vector2(40, 34)
+[node name="CloseButton" type="Button" parent="Layout"]
+layout_mode = 0
+offset_left = 650.0
+offset_top = 8.0
+offset_right = 712.0
+offset_bottom = 66.0
+tooltip_text = "Close"
+
+[node name="TabForgeButton" type="Button" parent="Layout"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 60.0
+offset_right = 124.0
+offset_bottom = 142.0
+tooltip_text = "All / Forge Bench"
+
+[node name="TabAlchemyButton" type="Button" parent="Layout"]
+layout_mode = 0
+offset_left = 124.0
+offset_top = 60.0
+offset_right = 234.0
+offset_bottom = 142.0
+tooltip_text = "Echo Alchemy"
+
+[node name="TabBindingButton" type="Button" parent="Layout"]
+layout_mode = 0
+offset_left = 234.0
+offset_top = 60.0
+offset_right = 344.0
+offset_bottom = 142.0
+tooltip_text = "Charms & Binding"
+
+[node name="PouchHeading" type="Label" parent="Layout"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 148.0
+offset_right = 338.0
+offset_bottom = 172.0
+text = "MATERIALS"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 15
+
+[node name="MaterialGrid" type="GridContainer" parent="Layout"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 176.0
+offset_right = 334.0
+offset_bottom = 598.0
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 3
+
+[node name="SelectedRecipeLabel" type="Label" parent="Layout"]
+layout_mode = 0
+offset_left = 376.0
+offset_top = 88.0
+offset_right = 690.0
+offset_bottom = 118.0
+text = "Select a Recipe"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 20
+
+[node name="CraftingGrid" type="GridContainer" parent="Layout"]
+layout_mode = 0
+offset_left = 416.0
+offset_top = 124.0
+offset_right = 650.0
+offset_bottom = 358.0
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 3
+
+[node name="CreateButton" type="Button" parent="Layout"]
+layout_mode = 0
+offset_left = 416.0
+offset_top = 370.0
+offset_right = 650.0
+offset_bottom = 430.0
+text = "CREATE"
+theme_override_font_sizes/font_size = 22
+
+[node name="StatusLabel" type="Label" parent="Layout"]
+layout_mode = 0
+offset_left = 376.0
+offset_top = 436.0
+offset_right = 690.0
+offset_bottom = 478.0
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 14
+
+[node name="StationIcon" type="TextureRect" parent="Layout"]
+layout_mode = 0
+offset_left = 388.0
+offset_top = 488.0
+offset_right = 536.0
+offset_bottom = 602.0
+mouse_filter = 2
+texture_filter = 1
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TitleLabel" type="Label" parent="Margin/VBox/HeaderRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "ECHO FORGE — CRAFTING BENCH"
-theme_override_font_sizes/font_size = 26
+[node name="OutputSlot" type="PanelContainer" parent="Layout"]
+layout_mode = 0
+offset_left = 564.0
+offset_top = 496.0
+offset_right = 668.0
+offset_bottom = 600.0
 
-[node name="CloseButton" type="Button" parent="Margin/VBox/HeaderRow"]
+[node name="OutputIcon" type="TextureRect" parent="Layout/OutputSlot"]
 layout_mode = 2
-text = "Close"
+mouse_filter = 2
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 5
 
-[node name="StatusLabel" type="Label" parent="Margin/VBox"]
+[node name="OutputCount" type="Label" parent="Layout/OutputSlot"]
 layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
 text = ""
-theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2
+vertical_alignment = 2
+theme_override_font_sizes/font_size = 16
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 720
+theme_override_constants/margin_top = 86
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="RecipesHeading" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+text = "RECIPES"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 18
 
 [node name="Scroll" type="ScrollContainer" parent="Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="RecipeList" type="VBoxContainer" parent="Margin/VBox/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10

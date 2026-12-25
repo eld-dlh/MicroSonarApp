@@ -1,21 +1,21 @@
 ## EnemySpawner.gd
-## Spawns a single Slime enemy type per dungeon (no two enemy types in the same dungeon).
-## Only a subset of outer rooms spawn enemies; each active room spawns 2 to 4 slimes
+## Spawns a single Orc enemy type per dungeon (no two enemy types in the same dungeon).
+## Only a subset of outer rooms spawn enemies; each active room spawns 2 to 4 orcs
 ## scaled by the room's area (bigger rooms get more, smaller rooms get fewer).
 class_name EnemySpawner
 extends Node
 
-const SLIME_SCENE: PackedScene = preload("res://scenes/SlimeEnemy.tscn")
+const ENEMY_SCENE: PackedScene = preload("res://scenes/OrcEnemy.tscn")
 const TILE_SIZE: int = 16
 const MIN_PER_ROOM: int = 2
 const MAX_PER_ROOM: int = 4
 
 const THEME_ENEMY_MAP: Dictionary = {
-	"dampened": "slime1",
-	"reflective": "slime2",
-	"open_weak": "slime3",
+	"dampened": "orc1",
+	"reflective": "orc2",
+	"open_weak": "orc3",
 }
-const ALL_VARIANTS: Array[String] = ["slime1", "slime2", "slime3"]
+const ALL_VARIANTS: Array[String] = ["orc1", "orc2", "orc3"]
 
 static func choose_variant_for_dungeon(profile: DungeonProfile, seed_val: int) -> String:
 	var theme: String = profile.visual_theme if profile != null else "uncertain"
@@ -93,7 +93,7 @@ func spawn_for_dungeon(
 			var chosen := _pick_spaced_cell(pool, room_placed, rng)
 			blocked[chosen] = true
 			room_placed.append(chosen)
-			var enemy := SLIME_SCENE.instantiate() as CharacterBody2D
+			var enemy := ENEMY_SCENE.instantiate() as CharacterBody2D
 			if enemy == null:
 				continue
 			var pos := Vector2(chosen.x * TILE_SIZE + TILE_SIZE * 0.5, chosen.y * TILE_SIZE + TILE_SIZE * 0.5)
@@ -152,6 +152,8 @@ func _collect_blocked_cells(map_data: DungeonMapData, resources_container: Node2
 		map_data.entrance_cell: true,
 		map_data.exit_cell: true,
 	}
+	if map_data.has_exit_door():
+		blocked[map_data.exit_cell + Vector2i.RIGHT] = true
 	for cell in map_data.obstacles:
 		blocked[cell] = true
 	for cell in map_data.decorations:

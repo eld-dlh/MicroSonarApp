@@ -101,7 +101,7 @@ func refresh() -> void:
 		var rec: RecipeData = RecipeDatabase.get_by_id(str(obj_id))
 		var display_name: String = rec.display_name if rec != null else str(obj_id)
 		var desc: String = rec.description if rec != null else ""
-		crafted_grid.add_child(_create_crafted_slot(display_name, qty, desc))
+		crafted_grid.add_child(_create_crafted_slot(str(obj_id), display_name, qty, desc))
 	crafted_empty.visible = (crafted_count == 0)
 	crafted_grid.visible = (crafted_count > 0)
 
@@ -153,7 +153,7 @@ func _create_material_slot(display_name: String, qty: int, icon_tex: Texture2D) 
 	slot.add_child(vbox)
 	return slot
 
-func _create_crafted_slot(display_name: String, qty: int, desc: String) -> PanelContainer:
+func _create_crafted_slot(obj_id: String, display_name: String, qty: int, desc: String) -> PanelContainer:
 	var slot := PanelContainer.new()
 	slot.custom_minimum_size = Vector2(190, 128)
 	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -165,7 +165,7 @@ func _create_crafted_slot(display_name: String, qty: int, desc: String) -> Panel
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
 	var anvil := TextureRect.new()
-	anvil.texture = RPGTheme.get_craft_hammer_icon(true)
+	anvil.texture = RPGTheme.get_crafted_item_icon(obj_id)
 	anvil.custom_minimum_size = Vector2(22, 22)
 	anvil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	anvil.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

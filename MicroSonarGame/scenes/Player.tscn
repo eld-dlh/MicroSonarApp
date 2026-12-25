@@ -18,7 +18,7 @@ shape = SubResource("RectangleShape2D_player")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 scale = Vector2(0.55, 0.55)
-offset = Vector2(0, -10)
+offset = Vector2(0, -6)
 
 [node name="Camera2D" type="Camera2D" parent="."]
 zoom = Vector2(5.5, 5.5)
