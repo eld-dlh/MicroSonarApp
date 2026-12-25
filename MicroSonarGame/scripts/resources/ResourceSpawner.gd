@@ -60,6 +60,8 @@ func plan_spawns(map_data: DungeonMapData, profile: DungeonProfile, rng: RandomN
 				var cell := Vector2i(x, y)
 				if used_cells.has(cell):
 					continue
+				if absi(cell.x - map_data.entrance_cell.x) + absi(cell.y - map_data.entrance_cell.y) <= 1:
+					continue
 				# Keep solid and walkable set dressing visually separate from pickups.
 				if map_data.decorations.has(cell):
 					continue

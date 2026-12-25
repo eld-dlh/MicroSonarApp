@@ -76,6 +76,8 @@ func _connect_game_signals() -> void:
 			gm.game_state_changed.connect(_on_game_state_changed)
 	var am := get_node_or_null("/root/AcousticManager")
 	if am != null:
+		if am.has_signal("permission_result") and not am.permission_result.is_connected(_on_permission_result):
+			am.permission_result.connect(_on_permission_result)
 		if am.has_signal("native_scan_started") and not am.native_scan_started.is_connected(_on_native_scan_started):
 			am.native_scan_started.connect(_on_native_scan_started)
 		if am.has_signal("device_scan_idle") and not am.device_scan_idle.is_connected(_on_device_scan_idle):
@@ -91,10 +93,13 @@ func _connect_game_signals() -> void:
 		cm.craft_succeeded.connect(_on_craft_succeeded)
 
 func _on_node_added(node: Node) -> void:
-	if node is BaseButton and not node.pressed.is_connected(_on_ui_pressed):
+	if node is BaseButton and not _is_scan_trigger_button(node) and not node.pressed.is_connected(_on_ui_pressed):
 		node.pressed.connect(_on_ui_pressed)
 	if node is ResourcePickup and not node.collected.is_connected(_on_pickup_collected):
 		node.collected.connect(_on_pickup_collected)
+
+func _is_scan_trigger_button(node: Node) -> bool:
+	return node.name == "DeviceScanButton" or bool(node.get_meta("suppress_ui_click", false))
 
 func play_sonar_ping() -> void:
 	_play_one_shot("sonar_ping", "Dungeon", -10.0, 0.9, 1.08)
@@ -173,6 +178,12 @@ func begin_acoustic_scan() -> void:
 
 func _on_native_scan_started() -> void:
 	_native_scan_active = true
+
+func _on_permission_result(granted: bool) -> void:
+	if granted:
+		begin_acoustic_scan()
+	elif not _native_scan_active:
+		end_acoustic_scan()
 
 func end_acoustic_scan() -> void:
 	_scan_suppressed = false
@@ -330,7 +341,7 @@ func _apply_bus_mutes() -> void:
 	var dungeon_index := AudioServer.get_bus_index("Dungeon")
 	var ambience_index := AudioServer.get_bus_index("Ambience")
 	if master_index >= 0:
-		AudioServer.set_bus_mute(master_index, is_muted or master_volume <= 0.0)
+		AudioServer.set_bus_mute(master_index, is_muted or _scan_suppressed or master_volume <= 0.0)
 	if sfx_index >= 0:
 		AudioServer.set_bus_mute(sfx_index, is_muted or _scan_suppressed or sfx_volume <= 0.0)
 	if dungeon_index >= 0:

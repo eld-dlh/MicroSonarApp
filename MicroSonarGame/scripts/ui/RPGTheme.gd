@@ -49,6 +49,14 @@ const RECT_HERO_PORTRAIT_FACE := Rect2(87, 133, 19, 25)
 const RECT_HUD_CHAR_FRAME := Rect2(2, 2, 84, 30)
 const RECT_HUD_CHAR_FILLED := Rect2(98, 2, 84, 30)
 const RECT_SETTINGS_BLANK_PANEL := Rect2(7, 0, 98, 149)
+const RECT_ICON_BTN_NORMAL := Rect2(13, 12, 22, 23)
+const RECT_ICON_BTN_PRESSED := Rect2(61, 13, 22, 22)
+const RECT_ICON_BTN_HOVER := Rect2(109, 12, 22, 23)
+const RECT_ICON_BTN_FOCUS := Rect2(157, 13, 22, 22)
+const RECT_ICON_INVENTORY := Rect2(32, 0, 16, 16)
+const RECT_ICON_HAMMER := Rect2(0, 96, 16, 16)
+const RECT_ICON_HAMMER_GREEN := Rect2(16, 112, 16, 16)
+const RECT_ICON_ANVIL := Rect2(538, 391, 47, 39)
 
 static var _cached_font: Font = null
 static var _cached_theme: Theme = null
@@ -105,6 +113,58 @@ static func get_hud_character_frame(filled: bool = false) -> AtlasTexture:
 		CHARACTER_PANEL_PATH,
 		RECT_HUD_CHAR_FILLED if filled else RECT_HUD_CHAR_FRAME
 	)
+
+static func get_inventory_icon() -> AtlasTexture:
+	return make_atlas(ICONS_SHEET_PATH, RECT_ICON_INVENTORY)
+
+static func get_craft_anvil_icon() -> AtlasTexture:
+	return make_atlas(CRAFT_SHEET_PATH, RECT_ICON_ANVIL)
+
+static func get_craft_hammer_icon(green: bool = false) -> AtlasTexture:
+	return make_atlas(
+		ICONS_SHEET_PATH,
+		RECT_ICON_HAMMER_GREEN if green else RECT_ICON_HAMMER
+	)
+
+static func create_icon_button_style(state: String = "normal") -> StyleBox:
+	var rect := RECT_ICON_BTN_NORMAL
+	var tint := Color.WHITE
+	match state:
+		"hover":
+			rect = RECT_ICON_BTN_HOVER
+			tint = Color(1.08, 1.08, 1.02, 1.0)
+		"pressed":
+			rect = RECT_ICON_BTN_PRESSED
+			tint = Color(0.86, 0.90, 0.86, 1.0)
+		"focus":
+			rect = RECT_ICON_BTN_FOCUS
+		"disabled":
+			rect = RECT_ICON_BTN_NORMAL
+			tint = Color(0.55, 0.55, 0.55, 0.78)
+	var tex := make_atlas(BUTTONS_SHEET_PATH, rect)
+	if tex != null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = tex
+		sb.modulate_color = tint
+		sb.texture_margin_left = 5.0
+		sb.texture_margin_top = 5.0
+		sb.texture_margin_right = 5.0
+		sb.texture_margin_bottom = 5.0
+		sb.content_margin_left = 8.0
+		sb.content_margin_top = 8.0
+		sb.content_margin_right = 8.0
+		sb.content_margin_bottom = 8.0
+		return sb
+	return create_button_style(state)
+
+static func apply_icon_button_style(btn: Button) -> void:
+	if btn == null:
+		return
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(st, create_icon_button_style(st))
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.expand_icon = true
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 static func create_parchment_panel_style(pad_h: float = 20.0, pad_v: float = 16.0) -> StyleBox:
 	var tex := make_atlas(INVENTORY_SHEET_PATH, Rect2(7, 14, 98, 87))

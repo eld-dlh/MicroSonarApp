@@ -21,9 +21,10 @@ extends Node2D
 @onready var story_text_label: Label = $UI/SafeArea/Content/ObjectivePanel/VBox/StoryTextLabel
 @onready var objective_label: Label = $UI/SafeArea/Content/ObjectivePanel/VBox/ObjectiveLabel
 @onready var submit_obj_btn: Button = $UI/SafeArea/Content/ObjectivePanel/VBox/SubmitObjectiveButton
+@onready var inventory_btn: Button = $UI/SafeArea/Content/InventoryButton
+@onready var inventory_count_badge: Label = get_node_or_null("UI/SafeArea/Content/InventoryButton/CountBadge")
+@onready var inventory_panel: PanelContainer = $UI/SafeArea/Content/InventoryPanel
 @onready var debug_btn: Button = $UI/SafeArea/Content/DebugButton
-@onready var craft_btn: Button = $UI/SafeArea/Content/CraftButton
-@onready var crafting_panel: PanelContainer = $UI/SafeArea/Content/CraftingPanel
 @onready var regen_btn: Button = $UI/SafeArea/Content/RegenerateButton
 @onready var pause_btn: Button = $UI/SafeArea/Content/PauseButton
 
@@ -33,9 +34,16 @@ const TILE_SIZE: int = 16   ## pixels per tile
 var _profile: DungeonProfile = null
 var _player: CharacterBody2D = null
 var _exit_locked: bool = false
+var _player_light: PointLight2D = null
+var _light_texture: GradientTexture2D = null
+var _minimap: DungeonMinimap = null
+var _minimap_panel: PanelContainer = null
+var _flicker_time: float = 0.0
 
 func _ready() -> void:
 	RPGTheme.apply_to($UI/SafeArea/Content)
+	_light_texture = _create_radial_light_texture()
+	_setup_minimap()
 	_style_dungeon_ui()
 	call_deferred("_layout_dungeon_ui")
 	$UI/SafeArea/Content.resized.connect(_layout_dungeon_ui)
@@ -47,7 +55,8 @@ func _ready() -> void:
 	generator.generation_finished.connect(_on_generation_finished)
 	exit_portal.body_entered.connect(_on_exit_body_entered)
 	debug_btn.pressed.connect(_toggle_debug_panel)
-	craft_btn.pressed.connect(func(): crafting_panel.toggle())
+	if inventory_btn != null:
+		inventory_btn.pressed.connect(func(): inventory_panel.toggle())
 	regen_btn.pressed.connect(regenerate_new_seed)
 	pause_btn.pressed.connect(_on_pause_pressed)
 
@@ -75,8 +84,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			regenerate_new_seed()
 		elif event.keycode == KEY_F3:
 			_toggle_debug_panel()
-		elif event.keycode == KEY_C:
-			crafting_panel.toggle()
+		elif event.keycode == KEY_I or event.keycode == KEY_TAB:
+			if inventory_panel != null:
+				inventory_panel.toggle()
 
 func _toggle_debug_panel() -> void:
 	debug_panel.visible = not debug_panel.visible
@@ -107,9 +117,13 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	if _player == null:
 		_player = PLAYER_SCENE.instantiate()
 		$Entities.add_child(_player)
+		_attach_player_light()
 
+	_player.velocity = Vector2.ZERO
 	_player.global_position = entrance_px
 	exit_portal.global_position = exit_px
+	if _minimap != null:
+		_minimap.reset_for_map(map_data)
 
 	if resource_spawner != null and resources_container != null:
 		resource_spawner.spawn_for_dungeon(map_data, _profile, resources_container, map_data.seed_value)
@@ -129,6 +143,88 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	print("[DungeonScene] Player at %s (cell %s), Exit at %s (cell %s)" % [
 		entrance_px, map_data.entrance_cell, exit_px, map_data.exit_cell
 	])
+
+func _process(delta: float) -> void:
+	_flicker_time += delta
+	if _player_light != null:
+		_player_light.energy = 0.84 + sin(_flicker_time * 5.2) * 0.04 + cos(_flicker_time * 9.7) * 0.02
+	if _player != null and _minimap != null:
+		var cell := Vector2i(
+			floori(_player.global_position.x / float(TILE_SIZE)),
+			floori(_player.global_position.y / float(TILE_SIZE))
+		)
+		_minimap.reveal_around(cell, 6)
+
+func _create_radial_light_texture() -> GradientTexture2D:
+	# 256x256 smooth quadratic radial falloff reaching alpha=0.0 at 0.86 so the light
+	# circle never clips against the square texture boundary (zero rectangular edges).
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.45, 0.68, 0.86, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(0.92, 0.92, 0.92, 0.78),
+		Color(0.68, 0.68, 0.68, 0.45),
+		Color(0.32, 0.32, 0.32, 0.16),
+		Color(0.0, 0.0, 0.0, 0.0),
+		Color(0.0, 0.0, 0.0, 0.0),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 256
+	tex.height = 256
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	return tex
+
+func _attach_player_light() -> void:
+	if _player == null:
+		return
+	var existing_light := _player.get_node_or_null("TorchLight") as PointLight2D
+	if existing_light != null:
+		_player_light = existing_light
+		return
+	if _light_texture == null:
+		return
+	_player_light = PointLight2D.new()
+	_player_light.name = "PlayerLantern"
+	_player_light.texture = _light_texture
+	_player_light.texture_scale = 2.4
+	_player_light.color = Color(1.0, 0.86, 0.66, 1.0)
+	_player_light.energy = 0.84
+	_player.add_child(_player_light)
+
+func _setup_minimap() -> void:
+	var content: Control = $UI/SafeArea/Content
+	if content == null:
+		return
+	_minimap_panel = PanelContainer.new()
+	_minimap_panel.name = "MinimapPanel"
+	_minimap_panel.offset_left = 10.0
+	_minimap_panel.offset_top = 74.0
+	_minimap_panel.offset_right = 204.0
+	_minimap_panel.offset_bottom = 266.0
+	_minimap_panel.add_theme_stylebox_override("panel", RPGTheme.create_dark_panel_style(RPGTheme.COLOR_WOOD_MID, 8.0, 6.0))
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	_minimap_panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "MAP"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_color_override("font_color", RPGTheme.COLOR_GOLD)
+	vbox.add_child(title)
+
+	_minimap = DungeonMinimap.new()
+	_minimap.name = "DungeonMinimap"
+	_minimap.custom_minimum_size = Vector2(174, 152)
+	_minimap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_minimap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(_minimap)
+
+	content.add_child(_minimap_panel)
 
 func _exit_tree() -> void:
 	var audio := get_node_or_null("/root/AudioManager")
@@ -150,9 +246,19 @@ func _on_pause_pressed() -> void:
 
 func _update_inventory_label() -> void:
 	var inv: Node = get_node_or_null("/root/InventoryManager")
+	var total_items: int = 0
+	if inv != null:
+		for item_id in inv.items:
+			total_items += int(inv.items[item_id])
+		for obj_id in inv.crafted_items:
+			total_items += int(inv.crafted_items[obj_id])
+	if inventory_count_badge != null:
+		inventory_count_badge.text = str(total_items)
+		inventory_count_badge.visible = total_items > 0
+	if inventory_label == null:
+		return
 	if inv == null or (inv.items.is_empty() and inv.crafted_items.is_empty()):
-		inventory_label.text = "Inventory: (empty) — [E] Collect | [C] Craft"
-		_layout_dungeon_ui.call_deferred()
+		inventory_label.text = "Inventory: (empty) — [I] Inventory"
 		return
 	var mat_parts: Array[String] = []
 	for item_id in inv.items:
@@ -168,7 +274,6 @@ func _update_inventory_label() -> void:
 	if not craft_parts.is_empty():
 		text += "  |  Crafted: " + ", ".join(craft_parts)
 	inventory_label.text = text
-	_layout_dungeon_ui.call_deferred()
 
 func _on_objective_updated(_qid: String, _oid: String, _prog: int, _total: int) -> void:
 	_update_objective_ui()
@@ -230,11 +335,16 @@ func _style_dungeon_ui() -> void:
 		hud_label.add_theme_stylebox_override("normal", RPGTheme.create_dark_panel_style(RPGTheme.COLOR_WOOD_MID, 14.0, 8.0))
 		hud_label.add_theme_color_override("font_color", RPGTheme.COLOR_INK_LIGHT)
 		hud_label.add_theme_constant_override("outline_size", 0)
+	if inventory_btn != null:
+		RPGTheme.apply_icon_button_style(inventory_btn)
+		inventory_btn.icon = RPGTheme.get_inventory_icon()
+		inventory_btn.tooltip_text = "Inventory (I)"
+	if inventory_count_badge != null:
+		inventory_count_badge.add_theme_color_override("font_color", RPGTheme.COLOR_GOLD)
+		inventory_count_badge.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.04, 0.95))
+		inventory_count_badge.add_theme_constant_override("outline_size", 3)
 	if inventory_label != null:
-		inventory_label.add_theme_stylebox_override("normal", RPGTheme.create_dark_panel_style(RPGTheme.COLOR_WOOD_MID, 14.0, 8.0))
-		inventory_label.add_theme_color_override("font_color", RPGTheme.COLOR_INK_LIGHT)
-		inventory_label.add_theme_constant_override("outline_size", 0)
-		inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		inventory_label.visible = false
 	if debug_panel != null:
 		debug_panel.add_theme_stylebox_override("panel", RPGTheme.create_dark_panel_style(RPGTheme.COLOR_ECHO_CYAN, 16.0, 12.0))
 	if debug_label != null:
@@ -275,16 +385,17 @@ func _style_dungeon_ui() -> void:
 		exit_label.position = Vector2(-exit_sz.x * 0.5 * exit_label.scale.x, -12.0 - exit_sz.y * exit_label.scale.y)
 
 func _layout_dungeon_ui() -> void:
-	var buttons: Array[Button] = [pause_btn, regen_btn, craft_btn, debug_btn]
+	var buttons: Array[Button] = [pause_btn, regen_btn, debug_btn, inventory_btn]
 	var right_cursor: float = -10.0
 	var top_y: float = 10.0
 	var max_btn_h: float = 0.0
 	for btn in buttons:
 		if btn == null:
 			continue
+		var is_icon_btn: bool = (btn == inventory_btn)
 		var min_sz: Vector2 = btn.get_combined_minimum_size()
-		var w: float = maxf(min_sz.x, 110.0)
-		var h: float = maxf(min_sz.y, 48.0)
+		var w: float = 64.0 if is_icon_btn else maxf(min_sz.x, 110.0)
+		var h: float = 64.0 if is_icon_btn else maxf(min_sz.y, 52.0)
 		max_btn_h = maxf(max_btn_h, h)
 		btn.anchor_left = 1.0
 		btn.anchor_right = 1.0
@@ -303,9 +414,14 @@ func _layout_dungeon_ui() -> void:
 		objective_panel.offset_top = panel_top
 		var obj_h: float = maxf(objective_panel.get_combined_minimum_size().y, 180.0)
 		objective_panel.offset_bottom = panel_top + obj_h
+	if _minimap_panel != null:
+		_minimap_panel.offset_left = 10.0
+		_minimap_panel.offset_right = 204.0
+		_minimap_panel.offset_top = panel_top
+		_minimap_panel.offset_bottom = panel_top + 192.0
 	if debug_panel != null:
-		debug_panel.offset_left = 10.0
-		debug_panel.offset_right = 620.0
+		debug_panel.offset_left = 216.0
+		debug_panel.offset_right = 826.0
 		debug_panel.offset_top = panel_top
 		var dbg_h: float = maxf(debug_panel.get_combined_minimum_size().y, 180.0)
 		debug_panel.offset_bottom = panel_top + dbg_h
@@ -317,15 +433,3 @@ func _layout_dungeon_ui() -> void:
 		if content_w > 0.0:
 			var max_hud_right: float = maxf(240.0, content_w + right_cursor - 12.0)
 			hud_label.offset_right = minf(maxf(hud_sz.x + 8.0, 420.0), max_hud_right)
-	if inventory_label != null:
-		var mobile_controls := get_node_or_null("UI/SafeArea/Content/MobileDungeonControls") as Control
-		var touch_active: bool = mobile_controls != null and mobile_controls.visible
-		var inv_left: float = 282.0 if touch_active else 10.0
-		var content_w: float = $UI/SafeArea/Content.size.x
-		var max_right: float = (content_w - (200.0 if touch_active else 10.0)) if content_w > 0.0 else 1660.0
-		var max_w: float = maxf(240.0, max_right - inv_left)
-		inventory_label.offset_left = inv_left
-		inventory_label.offset_right = inv_left + max_w
-		var inv_sz: Vector2 = inventory_label.get_combined_minimum_size()
-		inventory_label.offset_bottom = -10.0
-		inventory_label.offset_top = -10.0 - maxf(inv_sz.y, 42.0)

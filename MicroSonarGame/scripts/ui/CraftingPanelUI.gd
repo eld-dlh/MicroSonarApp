@@ -3,6 +3,7 @@
 ## material icons, required vs available quantities, and Craft buttons.
 extends PanelContainer
 
+@onready var header_icon: TextureRect = get_node_or_null("Margin/VBox/HeaderRow/HeaderIcon")
 @onready var title_label: Label = $Margin/VBox/HeaderRow/TitleLabel
 @onready var recipe_list: VBoxContainer = $Margin/VBox/Scroll/RecipeList
 @onready var status_label: Label = $Margin/VBox/StatusLabel
@@ -11,6 +12,9 @@ extends PanelContainer
 func _ready() -> void:
 	RPGTheme.apply_to(self)
 	add_theme_stylebox_override("panel", RPGTheme.create_header_panel_style(20.0, 18.0))
+	if header_icon != null:
+		header_icon.texture = RPGTheme.get_craft_anvil_icon()
+		header_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if title_label != null:
 		title_label.add_theme_color_override("font_color", RPGTheme.COLOR_WOOD_DARK)
 		title_label.add_theme_constant_override("outline_size", 0)

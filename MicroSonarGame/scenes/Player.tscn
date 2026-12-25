@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://scripts/player/Player.gd" id="1_player"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
-size = Vector2(12, 12)
+size = Vector2(10, 8)
 
 [node name="Player" type="CharacterBody2D"]
 collision_layer = 1
@@ -13,6 +13,7 @@ collision_mask = 1
 script = ExtResource("1_player")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 1)
 shape = SubResource("RectangleShape2D_player")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
@@ -20,7 +21,7 @@ scale = Vector2(0.55, 0.55)
 offset = Vector2(0, -10)
 
 [node name="Camera2D" type="Camera2D" parent="."]
-zoom = Vector2(3, 3)
+zoom = Vector2(5.5, 5.5)
 position_smoothing_enabled = true
 position_smoothing_speed = 10.0
 

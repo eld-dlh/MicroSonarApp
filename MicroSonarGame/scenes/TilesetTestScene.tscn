@@ -1,0 +1,31 @@
+; TilesetTestScene — displays every mapped tile category from tileset_mapping.json
+; plus an assembled sample room + corridors for visual verification.
+[gd_scene load_steps=4 format=3 uid="uid://tileset_test_scene"]
+
+[ext_resource type="Script" path="res://scripts/tests/TilesetTestScene.gd" id="1_testscript"]
+[ext_resource type="Script" path="res://scripts/dungeon/DungeonRenderer.gd" id="2_renderer"]
+[ext_resource type="TileSet" path="res://resources/dungeon_tileset.tres" id="3_tileset"]
+
+[node name="TilesetTestScene" type="Node2D"]
+script = ExtResource("1_testscript")
+
+[node name="FloorLayer" type="TileMapLayer" parent="."]
+tile_set = ExtResource("3_tileset")
+
+[node name="WallLayer" type="TileMapLayer" parent="."]
+tile_set = ExtResource("3_tileset")
+
+[node name="DecorationLayer" type="TileMapLayer" parent="."]
+tile_set = ExtResource("3_tileset")
+
+[node name="DungeonRenderer" type="Node" parent="." node_paths=PackedStringArray("floor_layer", "wall_layer", "decoration_layer")]
+script = ExtResource("2_renderer")
+floor_layer = NodePath("../FloorLayer")
+wall_layer = NodePath("../WallLayer")
+decoration_layer = NodePath("../DecorationLayer")
+
+[node name="Labels" type="Node2D" parent="."]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(200, 175)
+zoom = Vector2(2.6, 2.6)

@@ -18,6 +18,11 @@ extends Control
 @onready var mock_scan_btn: Button = $SafeArea/ScrollContainer/VBox/ScanButton
 @onready var start_btn: Button = $SafeArea/ScrollContainer/VBox/StartDungeonButton
 @onready var back_btn: Button = $SafeArea/ScrollContainer/VBox/BackButton
+@onready var inventory_icon_btn: Button = get_node_or_null("TopBar/InventoryIconButton")
+@onready var inventory_count_badge: Label = get_node_or_null("TopBar/InventoryIconButton/CountBadge")
+@onready var craft_icon_btn: Button = get_node_or_null("TopBar/CraftIconButton")
+@onready var inventory_panel: PanelContainer = get_node_or_null("InventoryPanel")
+@onready var crafting_panel: PanelContainer = get_node_or_null("CraftingPanel")
 
 var _last_data: AcousticData = null
 var _attempted_device_scan: bool = false
@@ -36,6 +41,14 @@ func _ready() -> void:
 	mock_scan_btn.pressed.connect(_on_mock_scan_pressed)
 	start_btn.pressed.connect(_on_start_dungeon_pressed)
 	back_btn.pressed.connect(_on_back_pressed)
+	if inventory_icon_btn != null:
+		inventory_icon_btn.pressed.connect(_toggle_inventory)
+	if craft_icon_btn != null:
+		craft_icon_btn.pressed.connect(_toggle_crafting)
+	var inv: Node = get_node_or_null("/root/InventoryManager")
+	if inv != null and not inv.inventory_changed.is_connected(_refresh_inventory_badge):
+		inv.inventory_changed.connect(_refresh_inventory_badge)
+	_refresh_inventory_badge()
 
 	AcousticManager.scan_completed.connect(_on_scan_completed)
 	AcousticManager.scan_failed.connect(_on_scan_failed)
@@ -61,6 +74,9 @@ func _exit_tree() -> void:
 		AcousticManager.permission_result.disconnect(_on_permission_result)
 	if AcousticManager.device_scan_idle.is_connected(_on_device_scan_idle):
 		AcousticManager.device_scan_idle.disconnect(_on_device_scan_idle)
+	var inv: Node = get_node_or_null("/root/InventoryManager")
+	if inv != null and inv.inventory_changed.is_connected(_refresh_inventory_badge):
+		inv.inventory_changed.disconnect(_refresh_inventory_badge)
 
 func _select_profile_by_key(key: String) -> void:
 	for i in profile_option.item_count:
@@ -151,11 +167,45 @@ func _on_start_dungeon_pressed() -> void:
 	GameManager.start_dungeon({"profile": profile})
 
 func _on_back_pressed() -> void:
-	GameManager.go_to_main_menu()
+	GameManager.go_to_story_hub()
+
+func _toggle_inventory() -> void:
+	if _scan_in_progress:
+		return
+	if crafting_panel != null:
+		crafting_panel.visible = false
+	if inventory_panel != null:
+		inventory_panel.toggle()
+
+func _toggle_crafting() -> void:
+	if _scan_in_progress:
+		return
+	if inventory_panel != null:
+		inventory_panel.visible = false
+	if crafting_panel != null:
+		crafting_panel.toggle()
+
+func _refresh_inventory_badge() -> void:
+	if inventory_count_badge == null:
+		return
+	var total: int = 0
+	var inv: Node = get_node_or_null("/root/InventoryManager")
+	if inv != null:
+		for k in inv.items:
+			total += int(inv.items[k])
+		for k in inv.crafted_items:
+			total += int(inv.crafted_items[k])
+	inventory_count_badge.text = str(total)
+	inventory_count_badge.visible = total > 0
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		GameManager.go_to_main_menu()
+		if inventory_panel != null and inventory_panel.visible:
+			inventory_panel.visible = false
+		elif crafting_panel != null and crafting_panel.visible:
+			crafting_panel.visible = false
+		else:
+			GameManager.go_to_story_hub()
 
 func _show_gameplay_profile(data: AcousticData) -> void:
 	var interpretation := AcousticInterpreter.interpret(data)
@@ -264,6 +314,10 @@ func _set_scan_in_progress(in_progress: bool, message: String) -> void:
 	_scan_in_progress = in_progress
 	status_label.text = message
 	if in_progress:
+		if inventory_panel != null:
+			inventory_panel.visible = false
+		if crafting_panel != null:
+			crafting_panel.visible = false
 		progress_bar.visible = true
 		if _progress_tween == null or not _progress_tween.is_running():
 			progress_bar.value = 0.0
@@ -285,6 +339,10 @@ func _refresh_controls() -> void:
 	device_scan_btn.disabled = _scan_in_progress or not AcousticManager.can_request_device_scan()
 	mock_scan_btn.disabled = _scan_in_progress
 	profile_option.disabled = _scan_in_progress
+	if inventory_icon_btn != null:
+		inventory_icon_btn.disabled = _scan_in_progress
+	if craft_icon_btn != null:
+		craft_icon_btn.disabled = _scan_in_progress
 	start_btn.disabled = _scan_in_progress or _last_data == null or _last_data.is_failed()
 	device_scan_btn.text = "Android Scan Unavailable" if not AcousticManager.has_device_provider() else ("Retry Android Scan" if _device_retry_text else "Scan With Microphone")
 	mock_scan_btn.text = "Run MOCK Preview (Simulated)"
@@ -322,3 +380,13 @@ func _apply_rpg_style() -> void:
 		category_label.add_theme_constant_override("outline_size", 0)
 	if warnings_label != null:
 		warnings_label.add_theme_color_override("font_color", Color(0.58, 0.28, 0.08))
+	if inventory_icon_btn != null:
+		RPGTheme.apply_icon_button_style(inventory_icon_btn)
+		inventory_icon_btn.icon = RPGTheme.get_inventory_icon()
+	if inventory_count_badge != null:
+		inventory_count_badge.add_theme_color_override("font_color", RPGTheme.COLOR_GOLD)
+		inventory_count_badge.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.04, 0.95))
+		inventory_count_badge.add_theme_constant_override("outline_size", 3)
+	if craft_icon_btn != null:
+		RPGTheme.apply_icon_button_style(craft_icon_btn)
+		craft_icon_btn.icon = RPGTheme.get_craft_anvil_icon()

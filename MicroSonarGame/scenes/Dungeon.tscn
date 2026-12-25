@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://scripts/dungeon/DungeonRenderer.gd" id="3_dungeonrend"]
 [ext_resource type="TileSet" path="res://resources/dungeon_tileset.tres" id="4_tileset"]
 [ext_resource type="Script" path="res://scripts/resources/ResourceSpawner.gd" id="5_resspawner"]
-[ext_resource type="PackedScene" path="res://scenes/UI/CraftingPanel.tscn" id="6_craftingpanel"]
+[ext_resource type="PackedScene" path="res://scenes/UI/InventoryPanel.tscn" id="6_inventorypanel"]
 [ext_resource type="PackedScene" path="res://scenes/UI/PauseMenu.tscn" id="7_pausemenu"]
 [ext_resource type="Script" path="res://scripts/ui/MobileDungeonControls.gd" id="8_mobile_controls"]
 [ext_resource type="Script" path="res://scripts/ui/SafeAreaMarginContainer.gd" id="9_safe_area"]
@@ -18,22 +18,27 @@
 size = Vector2(12, 12)
 
 [node name="Dungeon" type="Node2D"]
+y_sort_enabled = true
 script = ExtResource("1_dungeonscene")
 
 [node name="FloorLayer" type="TileMapLayer" parent="."]
+z_index = -2
 tile_set = ExtResource("4_tileset")
 
 [node name="WallLayer" type="TileMapLayer" parent="."]
+z_index = -1
 tile_set = ExtResource("4_tileset")
 
 [node name="DecorationLayer" type="TileMapLayer" parent="."]
+z_index = -1
 tile_set = ExtResource("4_tileset")
 
-[node name="DungeonRenderer" type="Node" parent="." node_paths=PackedStringArray("floor_layer", "wall_layer", "decoration_layer")]
+[node name="DungeonRenderer" type="Node" parent="." node_paths=PackedStringArray("floor_layer", "wall_layer", "decoration_layer", "props_parent")]
 script = ExtResource("3_dungeonrend")
 floor_layer = NodePath("../FloorLayer")
 wall_layer = NodePath("../WallLayer")
 decoration_layer = NodePath("../DecorationLayer")
+props_parent = NodePath("../Props")
 
 [node name="DungeonGenerator" type="Node" parent="." node_paths=PackedStringArray("renderer")]
 script = ExtResource("2_dungeongen")
@@ -46,6 +51,7 @@ script = ExtResource("5_resspawner")
 script = ExtResource("11_enemyspawner")
 
 [node name="Resources" type="Node2D" parent="."]
+y_sort_enabled = true
 
 [node name="DungeonModulate" type="CanvasModulate" parent="."]
 color = Color(0.64, 0.64, 0.72, 1)
@@ -54,6 +60,7 @@ color = Color(0.64, 0.64, 0.72, 1)
 script = ExtResource("10_atmosphere")
 
 [node name="Enemies" type="Node2D" parent="."]
+y_sort_enabled = true
 
 [node name="ExitPortal" type="Area2D" parent="."]
 collision_layer = 0
@@ -74,7 +81,11 @@ text = "EXIT"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 24
 
+[node name="Props" type="Node2D" parent="."]
+y_sort_enabled = true
+
 [node name="Entities" type="Node2D" parent="."]
+y_sort_enabled = true
 
 [node name="UI" type="CanvasLayer" parent="."]
 
@@ -104,9 +115,9 @@ theme_override_font_sizes/font_size = 22
 
 [node name="DebugPanel" type="PanelContainer" parent="UI/SafeArea/Content"]
 visible = false
-offset_left = 10.0
+offset_left = 216.0
 offset_top = 74.0
-offset_right = 620.0
+offset_right = 826.0
 offset_bottom = 290.0
 
 [node name="DebugLabel" type="Label" parent="UI/SafeArea/Content/DebugPanel"]
@@ -153,6 +164,7 @@ text = "Complete Objective"
 theme_override_font_sizes/font_size = 20
 
 [node name="InventoryLabel" type="Label" parent="UI/SafeArea/Content"]
+visible = false
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -160,28 +172,44 @@ offset_left = 10.0
 offset_top = -54.0
 offset_right = 1280.0
 offset_bottom = -10.0
-text = "Inventory: (empty) — [E] Collect | [C] Craft"
+text = "Inventory: (empty) — [I] Inventory"
 theme_override_font_sizes/font_size = 20
+
+[node name="InventoryButton" type="Button" parent="UI/SafeArea/Content"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -636.0
+offset_top = 10.0
+offset_right = -572.0
+offset_bottom = 74.0
+tooltip_text = "Inventory (I)"
+
+[node name="CountBadge" type="Label" parent="UI/SafeArea/Content/InventoryButton"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -28.0
+offset_top = -22.0
+offset_right = -2.0
+offset_bottom = -2.0
+horizontal_alignment = 2
+vertical_alignment = 2
+text = "0"
+theme_override_font_sizes/font_size = 16
 
 [node name="DebugButton" type="Button" parent="UI/SafeArea/Content"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -736.0
+offset_left = -560.0
 offset_top = 10.0
-offset_right = -560.0
+offset_right = -384.0
 offset_bottom = 60.0
 text = "Debug (F3)"
-
-[node name="CraftButton" type="Button" parent="UI/SafeArea/Content"]
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -548.0
-offset_top = 10.0
-offset_right = -396.0
-offset_bottom = 60.0
-text = "Craft (C)"
 
 [node name="RegenerateButton" type="Button" parent="UI/SafeArea/Content"]
 anchors_preset = 1
@@ -206,6 +234,6 @@ text = "Pause"
 [node name="MobileDungeonControls" type="Control" parent="UI/SafeArea/Content"]
 script = ExtResource("8_mobile_controls")
 
-[node name="CraftingPanel" parent="UI/SafeArea/Content" instance=ExtResource("6_craftingpanel")]
+[node name="InventoryPanel" parent="UI/SafeArea/Content" instance=ExtResource("6_inventorypanel")]
 
 [node name="PauseMenu" parent="UI/SafeArea/Content" instance=ExtResource("7_pausemenu")]

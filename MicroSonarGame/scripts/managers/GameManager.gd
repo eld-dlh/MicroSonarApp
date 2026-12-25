@@ -62,6 +62,10 @@ func go_to_main_menu() -> void:
 	_set_state(GameState.MAIN_MENU)
 	_change_scene_fast(SCENE_MAIN_MENU)
 
+func go_to_story_hub() -> void:
+	set_meta("open_story_hub", true)
+	go_to_main_menu()
+
 func go_to_scan_screen() -> void:
 	_set_state(GameState.SCAN_SCREEN)
 	_change_scene_fast(SCENE_SCAN)

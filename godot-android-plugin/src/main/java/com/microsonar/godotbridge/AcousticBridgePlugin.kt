@@ -23,6 +23,8 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
         private const val TAG = "MicroSonarBridge"
         private const val PERMISSION_REQUEST = 43182
         private const val SCAN_TIMEOUT_SECONDS = 30L
+        private const val AUDIO_SETTLE_DELAY_MS = 150L
+        private const val AUDIO_SETTLE_POLL_MS = 25L
         private val SIGNALS = setOf(
             SignalInfo("scan_started"),
             SignalInfo("scan_completed", String::class.java),
@@ -46,7 +48,11 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot
     fun initialize(): Boolean {
-        if (destroyed.get() || getActivity() == null) return false
+        if (destroyed.get() || getActivity() == null) {
+            Log.w(TAG, "initialize() rejected (destroyed=${destroyed.get()}, activity=${getActivity() != null})")
+            return false
+        }
+        Log.i(TAG, "initialize() accepted; pre-warming SonarEngine")
         // Pre-warm the ONNX Runtime session in the background so the first scan is fast.
         if (engine == null) {
             try {
@@ -54,6 +60,7 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
                     if (!destroyed.get()) {
                         try {
                             engine()
+                            Log.i(TAG, "SonarEngine pre-warm succeeded")
                         } catch (error: Exception) {
                             Log.w(TAG, "Background SonarEngine pre-warm failed", error)
                         }
@@ -66,6 +73,12 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
     }
 
     @UsedByGodot
+    fun has_microphone_permission(): Boolean {
+        val host = getActivity() ?: return false
+        return host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
+
+    @UsedByGodot
     fun request_microphone_permission(): Boolean {
         if (destroyed.get()) return emitFailure("PLUGIN_UNAVAILABLE", "The acoustic plugin is shutting down.")
         val host = getActivity() ?: run {
@@ -73,12 +86,15 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
             return false
         }
         if (host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            Log.i(TAG, "request_microphone_permission(): already granted")
             emitSignal("permission_result", true)
             return true
         }
         if (!permissionPending.compareAndSet(false, true)) {
+            Log.w(TAG, "request_microphone_permission(): request already pending")
             return emitFailure("PERMISSION_PENDING", "A microphone permission request is already in progress.")
         }
+        Log.i(TAG, "request_microphone_permission(): showing runtime permission prompt")
         try {
             host.runOnUiThread {
                 if (destroyed.get()) {
@@ -112,12 +128,14 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
         if (!busy.compareAndSet(false, true)) return emitFailure("SCAN_BUSY", "A scan is already running.")
 
         interrupted = false
+        Log.i(TAG, "start_scan(): scan_started emitted, scheduling worker (timeout=${SCAN_TIMEOUT_SECONDS}s, settle=${AUDIO_SETTLE_DELAY_MS}ms)")
         emitSignal("scan_started")
         val beganAt = SystemClock.elapsedRealtime()
         val didTimeout = AtomicBoolean(false)
         val timeoutTask = try {
             timer.schedule({
                 didTimeout.set(true)
+                Log.w(TAG, "SCAN_TIMEOUT triggered after ${SystemClock.elapsedRealtime() - beganAt} ms")
                 emitFailure("SCAN_TIMEOUT", "The scan took too long. Wait for the audio engine to finish before retrying.")
             }, SCAN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (error: RuntimeException) {
@@ -129,9 +147,25 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
         try {
             worker.execute {
                 try {
+                    // Let Godot process scan_started, mute buses, and drain any in-flight UI click audio.
+                    if (!waitForAudioSettle(didTimeout)) {
+                        if (!destroyed.get() && !didTimeout.get() && (interrupted || !foreground)) {
+                            emitFailure("SCAN_INTERRUPTED", "The app was backgrounded during the scan. Please retry in the foreground.")
+                        }
+                        return@execute
+                    }
+                    Log.i(TAG, "Audio settle complete after ${SystemClock.elapsedRealtime() - beganAt} ms; starting SonarEngine.runSweep")
+
                     val metrics = runBlocking {
                         engine().runSweep(isDiagnostic = false, includeVisualSpectrogram = false)
                     }
+                    val elapsedMs = SystemClock.elapsedRealtime() - beganAt
+                    Log.i(
+                        TAG,
+                        "Sweep complete: scanId=${metrics.scanId} source=${metrics.audioCaptureConfiguration?.audioSource ?: "unknown"} " +
+                            "maxMicLevel=${"%.4f".format(metrics.maxMicLevel)} corrPeak=${"%.4f".format(metrics.correlationPeakAmplitude)} " +
+                            "rt60Status=${metrics.rt60StatusText} roomType=${metrics.roomType} elapsedMs=$elapsedMs"
+                    )
                     val payload = ScanSerializer.serialize(metrics)
                     if (!ScanSerializer.isValidSuccessPayload(payload)) {
                         throw ContractValidationException()
@@ -140,7 +174,10 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
                         destroyed.get() -> Unit
                         didTimeout.get() -> Unit
                         interrupted || !foreground -> emitFailure("SCAN_INTERRUPTED", "The app was backgrounded during the scan. Please retry in the foreground.")
-                        else -> emitSignal("scan_completed", payload)
+                        else -> {
+                            Log.i(TAG, "Emitting scan_completed (payloadBytes=${payload.length})")
+                            emitSignal("scan_completed", payload)
+                        }
                     }
                 } catch (error: Exception) {
                     Log.e(TAG, "Acoustic scan failed", error)
@@ -180,6 +217,7 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
         if (requestCode != PERMISSION_REQUEST) return
         permissionPending.set(false)
         val granted = grantResults?.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        Log.i(TAG, "onMainRequestPermissionsResult(): granted=$granted")
         emitSignal("permission_result", granted)
         if (!granted) emitFailure("PERMISSION_DENIED", "Microphone permission was denied. You can continue in mock mode.")
     }
@@ -219,7 +257,22 @@ class AcousticBridgePlugin(godot: Godot) : GodotPlugin(godot) {
         }
     }
 
+    private fun waitForAudioSettle(didTimeout: AtomicBoolean): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + AUDIO_SETTLE_DELAY_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (destroyed.get() || didTimeout.get() || interrupted || !foreground) return false
+            val remaining = (deadline - SystemClock.elapsedRealtime()).coerceIn(1L, AUDIO_SETTLE_POLL_MS)
+            try {
+                Thread.sleep(remaining)
+            } catch (_: InterruptedException) {
+                return false
+            }
+        }
+        return !(destroyed.get() || didTimeout.get() || interrupted || !foreground)
+    }
+
     private fun emitFailure(code: String, message: String): Boolean {
+        Log.w(TAG, "emitFailure code=$code message=$message")
         if (!destroyed.get()) emitSignal("scan_failed", code, message)
         return false
     }

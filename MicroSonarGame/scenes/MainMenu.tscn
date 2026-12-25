@@ -1,8 +1,10 @@
-; Main Menu scene — Pixel-art RPG title screen.
-; Preserves PlayButton, QuickPlayButton, QuitButton node paths for MainMenuUI.gd.
-[gd_scene load_steps=2 format=3 uid="uid://main_menu"]
+; Main Menu & Story Mode Hub — Pixel-art RPG title screen, Forge (Craft), and Inventory.
+; Preserves MenuCard, VBox/PlayButton, VBox/QuickPlayButton, VBox/QuitButton node paths.
+[gd_scene load_steps=4 format=3 uid="uid://main_menu"]
 
 [ext_resource type="Script" path="res://scripts/ui/MainMenuUI.gd" id="1_mainmenuui"]
+[ext_resource type="PackedScene" path="res://scenes/UI/InventoryPanel.tscn" id="2_inventorypanel"]
+[ext_resource type="PackedScene" path="res://scenes/UI/CraftingPanel.tscn" id="3_craftingpanel"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -25,6 +27,44 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0.08, 0.04, 0.05, 0.25)
+
+[node name="TopBar" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -182.0
+offset_top = 24.0
+offset_right = -28.0
+offset_bottom = 92.0
+alignment = 2
+theme_override_constants/separation = 14
+
+[node name="InventoryIconButton" type="Button" parent="TopBar"]
+layout_mode = 2
+custom_minimum_size = Vector2(68, 68)
+tooltip_text = "Inventory (I)"
+
+[node name="CountBadge" type="Label" parent="TopBar/InventoryIconButton"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -30.0
+offset_top = -24.0
+offset_right = -3.0
+offset_bottom = -2.0
+horizontal_alignment = 2
+vertical_alignment = 2
+text = "0"
+theme_override_font_sizes/font_size = 16
+
+[node name="CraftIconButton" type="Button" parent="TopBar"]
+layout_mode = 2
+custom_minimum_size = Vector2(68, 68)
+tooltip_text = "Echo Forge — Craft (C)"
 
 [node name="MenuCard" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -95,3 +135,131 @@ layout_mode = 2
 custom_minimum_size = Vector2(460, 74)
 text = "Quit"
 name = "QuitButton"
+
+[node name="StoryHubPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -430.0
+offset_top = -310.0
+offset_right = 430.0
+offset_bottom = 310.0
+
+[node name="Margin" type="MarginContainer" parent="StoryHubPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="HubVBox" type="VBoxContainer" parent="StoryHubPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HeaderRow" type="HBoxContainer" parent="StoryHubPanel/Margin/HubVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HubPortrait" type="TextureRect" parent="StoryHubPanel/Margin/HubVBox/HeaderRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(68, 68)
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleBox" type="VBoxContainer" parent="StoryHubPanel/Margin/HubVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="HubTitle" type="Label" parent="StoryHubPanel/Margin/HubVBox/HeaderRow/TitleBox"]
+layout_mode = 2
+text = "THE ECHO SMITHY"
+theme_override_font_sizes/font_size = 38
+
+[node name="HubSubtitle" type="Label" parent="StoryHubPanel/Margin/HubVBox/HeaderRow/TitleBox"]
+layout_mode = 2
+text = "Story Mode Hub — Craft & Prepare Between Delves"
+theme_override_font_sizes/font_size = 19
+
+[node name="StageCard" type="PanelContainer" parent="StoryHubPanel/Margin/HubVBox"]
+layout_mode = 2
+
+[node name="StageVBox" type="VBoxContainer" parent="StoryHubPanel/Margin/HubVBox/StageCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StageTitleLabel" type="Label" parent="StoryHubPanel/Margin/HubVBox/StageCard/StageVBox"]
+layout_mode = 2
+text = "Stage 1"
+theme_override_font_sizes/font_size = 24
+
+[node name="StageStoryLabel" type="Label" parent="StoryHubPanel/Margin/HubVBox/StageCard/StageVBox"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 18
+
+[node name="StageObjectiveLabel" type="Label" parent="StoryHubPanel/Margin/HubVBox/StageCard/StageVBox"]
+layout_mode = 2
+text = "Objective: —"
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 20
+
+[node name="SubmitObjectiveButton" type="Button" parent="StoryHubPanel/Margin/HubVBox/StageCard/StageVBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
+disabled = true
+text = "Complete Objective"
+theme_override_font_sizes/font_size = 20
+
+[node name="EnterScanButton" type="Button" parent="StoryHubPanel/Margin/HubVBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 68)
+text = "Scan Room & Enter Dungeon"
+theme_override_font_sizes/font_size = 26
+
+[node name="HubActionRow" type="HBoxContainer" parent="StoryHubPanel/Margin/HubVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="OpenForgeButton" type="Button" parent="StoryHubPanel/Margin/HubVBox/HubActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 64)
+text = "Open Forge (Craft)"
+theme_override_font_sizes/font_size = 22
+
+[node name="OpenInventoryButton" type="Button" parent="StoryHubPanel/Margin/HubVBox/HubActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 64)
+text = "Inventory (0)"
+theme_override_font_sizes/font_size = 22
+
+[node name="SecondaryRow" type="HBoxContainer" parent="StoryHubPanel/Margin/HubVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ReplayIntroButton" type="Button" parent="StoryHubPanel/Margin/HubVBox/SecondaryRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 52)
+text = "Replay Intro"
+theme_override_font_sizes/font_size = 20
+
+[node name="BackToTitleButton" type="Button" parent="StoryHubPanel/Margin/HubVBox/SecondaryRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 52)
+text = "Back to Title"
+theme_override_font_sizes/font_size = 20
+
+[node name="InventoryPanel" parent="." instance=ExtResource("2_inventorypanel")]
+layout_mode = 1
+
+[node name="CraftingPanel" parent="." instance=ExtResource("3_craftingpanel")]
+layout_mode = 1

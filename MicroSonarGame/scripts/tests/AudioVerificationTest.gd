@@ -45,6 +45,18 @@ func _run_checks() -> void:
 	_check(ui_button.pressed.is_connected(audio._on_ui_pressed), "UI button event is not connected to audio")
 	ui_button.pressed.emit()
 	ui_button.queue_free()
+
+	# Scan trigger buttons must NOT play UI clicks right before microphone capture.
+	var device_scan_btn := Button.new()
+	device_scan_btn.name = "DeviceScanButton"
+	root.add_child(device_scan_btn)
+	_check(not device_scan_btn.pressed.is_connected(audio._on_ui_pressed), "DeviceScanButton should not trigger UI click audio")
+	device_scan_btn.queue_free()
+	var meta_suppressed_btn := Button.new()
+	meta_suppressed_btn.set_meta("suppress_ui_click", true)
+	root.add_child(meta_suppressed_btn)
+	_check(not meta_suppressed_btn.pressed.is_connected(audio._on_ui_pressed), "suppress_ui_click button should not trigger UI click audio")
+	meta_suppressed_btn.queue_free()
 	var craft_mgr: Node = root.get_node_or_null("CraftingManager")
 	_check(craft_mgr != null and craft_mgr.craft_succeeded.is_connected(audio._on_craft_succeeded), "Craft success event is not connected to audio")
 	if craft_mgr != null:
@@ -72,13 +84,25 @@ func _run_checks() -> void:
 	audio._on_game_paused(false)
 	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Resume did not unmute dungeon bus")
 
-	# Scan suppresses gameplay audio, then the completion event restores it.
+	# Permission granted mutes Master, SFX, and Dungeon before start_scan runs; denial restores them.
 	var acoustic_mgr: Node = root.get_node_or_null("AcousticManager")
 	_check(acoustic_mgr != null, "AcousticManager autoload is missing")
+	acoustic_mgr.permission_result.emit(true)
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")), "Permission grant did not mute Master bus")
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "Permission grant did not mute SFX bus")
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Permission grant did not mute Dungeon bus")
+	acoustic_mgr.permission_result.emit(false)
+	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")), "Permission denial did not restore Master bus")
+	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "Permission denial did not restore SFX bus")
+	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Permission denial did not restore Dungeon bus")
+
+	# Scan suppresses gameplay audio, then the completion event restores it.
 	audio.begin_acoustic_scan()
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")), "Scan did not mute Master bus")
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Scan did not mute dungeon bus")
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "Scan did not mute SFX bus")
 	acoustic_mgr.scan_completed.emit(AcousticData.new())
+	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")), "Scan completion did not restore Master bus")
 	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dungeon")), "Scan completion did not restore dungeon bus")
 
 	# A timeout is reported before the native capture worker is idle.

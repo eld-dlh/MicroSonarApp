@@ -30,12 +30,15 @@ static var _shared_pixel_mat: ShaderMaterial = null
 
 var _material: MaterialData = null
 var _is_collected: bool = false
+var _shadow_y: float = 2.0
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	if sprite != null:
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		# Softly mute overly saturated pickup sprites so they fit the dark stone palette.
+		sprite.modulate = Color(0.86, 0.88, 0.84, 1.0)
 		if _shared_pixel_mat == null:
 			var shader := Shader.new()
 			shader.code = PIXELATE_SHADER_CODE
@@ -47,6 +50,15 @@ func _ready() -> void:
 		prompt_label.visible = false
 		_style_prompt_label()
 	_apply_material_visuals()
+	queue_redraw()
+
+func _draw() -> void:
+	# Tight grounded contact shadow overlapping the exact opaque bottom of the pickup sprite.
+	var pts := PackedVector2Array()
+	for i in range(14):
+		var a: float = TAU * float(i) / 14.0
+		pts.append(Vector2(cos(a) * 4.6, sin(a) * 1.5 + _shadow_y))
+	draw_colored_polygon(pts, Color(0.01, 0.01, 0.03, 0.38))
 
 func setup(mat: MaterialData, qty: int) -> void:
 	_material = mat
@@ -62,9 +74,21 @@ func _apply_material_visuals() -> void:
 		var tex: Texture2D = _material.get_icon()
 		if tex != null and sprite != null:
 			sprite.texture = tex
+			var img: Image = tex.get_image()
+			if img != null and not img.is_empty():
+				var used: Rect2i = img.get_used_rect()
+				if used.size.y > 0:
+					var h: float = float(img.get_height())
+					var bottom_px: float = float(used.end.y)
+					_shadow_y = sprite.position.y + (bottom_px - h * 0.5) * sprite.scale.y - 0.8
+				else:
+					_shadow_y = 2.0
+			else:
+				_shadow_y = 2.0
 		if prompt_label != null:
 			prompt_label.text = "[E] %s x%d" % [_material.display_name, quantity]
 			_center_prompt_label()
+	queue_redraw()
 
 func _style_prompt_label() -> void:
 	var font: Font = RPGTheme.get_font()

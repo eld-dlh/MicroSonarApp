@@ -284,4 +284,4 @@ func _finish_intro() -> void:
 	if _voice_player != null:
 		_voice_player.stop()
 	mark_intro_seen()
-	GameManager.go_to_scan_screen()
+	GameManager.go_to_story_hub()
