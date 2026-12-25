@@ -90,9 +90,9 @@ func _layout_controls() -> void:
 	_dpad.position = Vector2(28, viewport_size.y - 280)
 	_interact_button.position = Vector2(viewport_size.x - 174, viewport_size.y - 142)
 
-func bind_player_combat(player_combat: Node) -> void:
-	if _combat_attack_controls != null and _combat_attack_controls.has_method("bind_player_combat"):
-		_combat_attack_controls.call("bind_player_combat", player_combat)
+func bind_player(player: Node) -> void:
+	if _combat_attack_controls != null and _combat_attack_controls.has_method("bind_player"):
+		_combat_attack_controls.call("bind_player", player)
 
 func _on_game_paused(paused: bool) -> void:
 	for action in _direction_buttons:

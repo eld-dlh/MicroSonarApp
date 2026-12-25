@@ -5,6 +5,7 @@ signal health_changed(current_health: int, maximum_health: int)
 signal died(enemy: Node)
 
 enum Variant { SLIME1, SLIME2, SLIME3 }
+enum State { IDLE, PATROL, CHASE, ATTACK, HURT, DEATH }
 
 @export var enemy_variant: Variant = Variant.SLIME1
 @export var max_health: int = 45
@@ -17,6 +18,8 @@ enum Variant { SLIME1, SLIME2, SLIME3 }
 @export var knockback_decay: float = 900.0
 @export var death_delay: float = 0.35
 @export var stop_distance: float = 17.0
+@export var patrol_radius: float = 48.0
+@export var patrol_speed: float = 34.0
 
 var current_health: int
 var is_dead := false
@@ -28,10 +31,20 @@ var _death_timer: Timer
 var _visual: CanvasItem
 var _sprite: AnimatedSprite2D
 var _facing := "down"
+var state: State = State.IDLE
+var _rng := RandomNumberGenerator.new()
+var _home_position := Vector2.ZERO
+var _patrol_direction := Vector2.ZERO
+var _patrol_time_left := 0.0
+var _idle_time_left := 0.0
+var _hurt_time_left := 0.0
 
 func _ready() -> void:
     add_to_group("enemies")
     current_health = max_health
+    _home_position = global_position
+    _rng.randomize()
+    _idle_time_left = _rng.randf_range(0.35, 0.9)
     _sprite = get_node_or_null("Visual") as AnimatedSprite2D
     _visual = _sprite
     _setup_animations()
@@ -54,25 +67,70 @@ func _physics_process(delta: float) -> void:
         return
     _find_player()
     var desired_velocity := Vector2.ZERO
-    if is_instance_valid(_player):
+    if _hurt_time_left > 0.0:
+        _hurt_time_left = maxf(_hurt_time_left - delta, 0.0)
+        state = State.HURT
+    elif is_instance_valid(_player):
         var offset := _player.global_position - global_position
         var distance := offset.length()
         _update_facing(offset)
         if distance <= detection_range:
-            if distance > stop_distance:
-                desired_velocity = offset.normalized() * move_speed
             if distance <= attack_range:
+                state = State.ATTACK
                 _try_attack()
+            elif distance > stop_distance:
+                state = State.CHASE
+                desired_velocity = offset.normalized() * move_speed
+            else:
+                state = State.ATTACK
+                _try_attack()
+        else:
+            desired_velocity = _get_patrol_velocity(delta)
+    else:
+        desired_velocity = _get_patrol_velocity(delta)
+    if desired_velocity.length_squared() > 0.0:
+        _update_facing(desired_velocity)
     _knockback_velocity = _knockback_velocity.move_toward(Vector2.ZERO, knockback_decay * delta)
     velocity = desired_velocity + _knockback_velocity
     move_and_slide()
-    if is_instance_valid(_player) and _player.global_position.distance_to(global_position) <= detection_range:
-        var movement_animation := "idle"
-        if desired_velocity.length_squared() > 0.0:
-            movement_animation = "run" if move_speed >= 80.0 else "walk"
-        _play_animation(movement_animation)
-    else:
-        _play_animation("idle")
+    match state:
+        State.IDLE:
+            _play_animation("idle")
+        State.PATROL:
+            _play_animation("walk")
+        State.CHASE:
+            _play_animation("run" if move_speed >= 80.0 else "walk")
+        State.ATTACK:
+            _play_animation("attack")
+        State.HURT:
+            _play_animation("hurt")
+
+func _get_patrol_velocity(delta: float) -> Vector2:
+    if _idle_time_left > 0.0:
+        _idle_time_left = maxf(_idle_time_left - delta, 0.0)
+        _patrol_direction = Vector2.ZERO
+        state = State.IDLE
+        return Vector2.ZERO
+    state = State.PATROL
+    _patrol_time_left -= delta
+    if _patrol_time_left <= 0.0 or _patrol_direction == Vector2.ZERO:
+        if _rng.randf() < 0.25:
+            _idle_time_left = _rng.randf_range(0.35, 0.9)
+            _patrol_direction = Vector2.ZERO
+            state = State.IDLE
+            return Vector2.ZERO
+        var directions: Array[Vector2] = [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
+        _patrol_direction = directions[_rng.randi_range(0, directions.size() - 1)]
+        _patrol_time_left = _rng.randf_range(0.45, 1.1)
+    var from_home := global_position - _home_position
+    if from_home.length() >= patrol_radius:
+        _patrol_direction = -from_home.normalized()
+    var motion := _patrol_direction * patrol_speed * delta
+    if test_move(global_transform, motion):
+        _patrol_direction = Vector2.ZERO
+        _patrol_time_left = 0.0
+        return Vector2.ZERO
+    return _patrol_direction * patrol_speed
 
 func _find_player() -> void:
     if is_instance_valid(_player):
@@ -99,6 +157,8 @@ func take_damage(amount: int, source_position: Vector2 = Vector2.ZERO, knockback
     if is_dead or amount <= 0:
         return
     current_health = maxi(current_health - amount, 0)
+    state = State.HURT
+    _hurt_time_left = 0.22
     var direction := (global_position - source_position).normalized()
     if direction == Vector2.ZERO:
         direction = Vector2.UP
@@ -120,6 +180,7 @@ func _die() -> void:
     if is_dead:
         return
     is_dead = true
+    state = State.DEATH
     velocity = Vector2.ZERO
     set_physics_process(false)
     collision_layer = 0
@@ -179,7 +240,8 @@ func _play_animation(action: String) -> void:
     if action != "death" and _sprite.is_playing() and (_sprite.animation.begins_with("attack_") or _sprite.animation.begins_with("hurt_")):
         return
     var animation_name := "%s_%s" % [action, _facing]
-    if _sprite.sprite_frames.has_animation(animation_name) and _sprite.animation != animation_name:
+    var one_shot := action == "attack" or action == "hurt" or action == "death"
+    if _sprite.sprite_frames.has_animation(animation_name) and (_sprite.animation != animation_name or (one_shot and not _sprite.is_playing())):
         _sprite.play(animation_name)
 
 func _on_animation_finished() -> void:

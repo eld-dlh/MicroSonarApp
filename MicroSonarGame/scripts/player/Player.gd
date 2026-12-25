@@ -14,6 +14,7 @@ signal player_died()
 # ---------------------------------------------------------------------------
 const IDLE_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_Idle_with_shadow.png"
 const WALK_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_Walk_with_shadow.png"
+const RUN_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_Run_with_shadow.png"
 const ATTACK_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_attack_with_shadow.png"
 const HURT_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_Hurt_with_shadow.png"
 const DEATH_SHEET_PATH: String = "res://assets/characters/player/Swordsman_lvl1/With_shadow/Swordsman_lvl1_Death_with_shadow.png"
@@ -26,6 +27,9 @@ const FOOTSTEP_SPACING: float = 27.0
 # ---------------------------------------------------------------------------
 @export var speed: float = 96.0     ## pixels per second (6 tiles/sec at 16px)
 @export var max_health: int = 100
+@export var dash_speed: float = 310.0
+@export var dash_duration: float = 0.16
+@export var dash_cooldown: float = 0.85
 var health: int = max_health
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -33,6 +37,9 @@ var _facing: String = "down"
 var _nearby_pickups: Array[Node] = []
 var _footstep_distance: float = 0.0
 var _combat_knockback_velocity: Vector2 = Vector2.ZERO
+var _dash_direction: Vector2 = Vector2.DOWN
+var _dash_time_left: float = 0.0
+var _dash_cooldown_left: float = 0.0
 @onready var _player_combat: Node = get_node_or_null("PlayerCombat")
 
 # ---------------------------------------------------------------------------
@@ -49,7 +56,15 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	var direction := _read_input()
-	velocity = direction * speed + _combat_knockback_velocity
+	if InputMap.has_action("dash") and Input.is_action_just_pressed("dash"):
+		request_dash()
+	_dash_cooldown_left = maxf(_dash_cooldown_left - _delta, 0.0)
+	var is_dashing := _dash_time_left > 0.0
+	if is_dashing:
+		velocity = _dash_direction * dash_speed + _combat_knockback_velocity
+		_dash_time_left = maxf(_dash_time_left - _delta, 0.0)
+	else:
+		velocity = direction * speed + _combat_knockback_velocity
 	var previous_position: Vector2 = global_position
 	move_and_slide()
 	_combat_knockback_velocity = _combat_knockback_velocity.move_toward(Vector2.ZERO, 900.0 * _delta)
@@ -116,6 +131,9 @@ func _setup_animations() -> void:
 		_add_sheet_rows(frames, "idle", idle_tex, 12, 8.0)
 	if walk_tex != null:
 		_add_sheet_rows(frames, "walk", walk_tex, 6, 10.0)
+	var run_tex: Texture2D = load(RUN_SHEET_PATH)
+	if run_tex != null:
+		_add_sheet_rows(frames, "run", run_tex, 8, 12.0)
 	if attack_tex != null:
 		_add_sheet_rows(frames, "attack", attack_tex, 8, 14.0, false)
 	if hurt_tex != null:
@@ -161,6 +179,9 @@ func _update_animation(direction: Vector2) -> void:
 		if bool(_player_combat.get("is_hurt")):
 			play_combat_animation("hurt")
 			return
+	if _dash_time_left > 0.0:
+		play_combat_animation("run")
+		return
 	if direction == Vector2.ZERO:
 		var idle_anim: String = "idle_" + _facing
 		if sprite.animation != idle_anim and sprite.sprite_frames.has_animation(idle_anim):
@@ -182,6 +203,27 @@ func play_combat_animation(action: String) -> void:
 
 func apply_combat_knockback(impulse: Vector2) -> void:
 	_combat_knockback_velocity += impulse
+
+func request_dash() -> void:
+	if _dash_cooldown_left > 0.0 or _dash_time_left > 0.0:
+		return
+	if _player_combat != null and bool(_player_combat.get("is_dead")):
+		return
+	var direction := _read_input()
+	if direction == Vector2.ZERO:
+		direction = _facing_to_vector()
+	_dash_direction = direction.normalized()
+	_dash_time_left = dash_duration
+	_dash_cooldown_left = dash_cooldown
+	if _player_combat != null:
+		_player_combat.call("set_facing_direction", _dash_direction)
+
+func _facing_to_vector() -> Vector2:
+	match _facing:
+		"left": return Vector2.LEFT
+		"right": return Vector2.RIGHT
+		"up": return Vector2.UP
+		_: return Vector2.DOWN
 
 func take_damage(amount: int, source_position: Vector2 = Vector2.ZERO, knockback_strength: float = 150.0) -> void:
 	if _player_combat != null:

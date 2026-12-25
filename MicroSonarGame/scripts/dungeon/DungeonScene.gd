@@ -104,7 +104,7 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 		if _combat_hud == null:
 			_combat_hud = COMBAT_HUD_SCENE.instantiate()
 			$UI.add_child(_combat_hud)
-		$UI/SafeArea/Content/MobileDungeonControls.call("bind_player_combat", _player.get_node("PlayerCombat"))
+		$UI/SafeArea/Content/MobileDungeonControls.call("bind_player", _player)
 		var combat: Node = _player.get_node("PlayerCombat")
 		if not combat.is_connected("died", _on_player_combat_died):
 			combat.connect("died", _on_player_combat_died)
