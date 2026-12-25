@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Combat_Death_System/scripts/HealthBar.gd" id="1"]
+
+[node name="HealthBar" type="ProgressBar"]
+custom_minimum_size = Vector2(220, 18)
+show_percentage = false
+value = 100.0
+script = ExtResource("1")

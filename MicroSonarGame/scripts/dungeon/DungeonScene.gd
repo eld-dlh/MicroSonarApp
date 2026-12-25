@@ -23,11 +23,15 @@ extends Node2D
 @onready var pause_btn: Button = $UI/SafeArea/Content/PauseButton
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
+const COMBAT_HUD_SCENE: PackedScene = preload("res://Combat_Death_System/scenes/CombatHUD.tscn")
+const ENEMY_SPAWNER_SCENE: PackedScene = preload("res://Combat_Death_System/scenes/EnemySpawner.tscn")
 const TILE_SIZE: int = 16   ## pixels per tile
 
 var _profile: DungeonProfile = null
 var _player: CharacterBody2D = null
 var _exit_locked: bool = false
+var _combat_hud: Node
+var _enemy_spawner: Node
 
 func _ready() -> void:
 	_profile = _get_profile_from_params()
@@ -95,6 +99,18 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	if _player == null:
 		_player = PLAYER_SCENE.instantiate()
 		$Entities.add_child(_player)
+		if _enemy_spawner == null:
+			_enemy_spawner = ENEMY_SPAWNER_SCENE.instantiate()
+			_enemy_spawner.set("spawn_on_start", false)
+			$Entities.add_child(_enemy_spawner)
+			_enemy_spawner.call("start_spawning")
+		if _combat_hud == null:
+			_combat_hud = COMBAT_HUD_SCENE.instantiate()
+			$UI.add_child(_combat_hud)
+			_combat_hud.call("bind_combat", _player.get_node("PlayerCombat"), _enemy_spawner)
+		$UI/SafeArea/Content/MobileDungeonControls.bind_player_combat(_player.get_node("PlayerCombat"))
+		var combat: Node = _player.get_node("PlayerCombat")
+		combat.died.connect(_on_player_combat_died)
 
 	_player.global_position = entrance_px
 	exit_portal.global_position = exit_px
@@ -112,6 +128,14 @@ func _on_generation_finished(room_count: int, _corridor_count: int) -> void:
 	print("[DungeonScene] Player at %s (cell %s), Exit at %s (cell %s)" % [
 		entrance_px, map_data.entrance_cell, exit_px, map_data.exit_cell
 	])
+	var gm: Node = get_node_or_null("/root/GameManager")
+	if gm != null:
+		gm.notify_dungeon_ready()
+
+func _on_player_combat_died() -> void:
+	var gm: Node = get_node_or_null("/root/GameManager")
+	if gm != null:
+		gm.notify_player_died()
 
 func _exit_tree() -> void:
 	var audio := get_node_or_null("/root/AudioManager")

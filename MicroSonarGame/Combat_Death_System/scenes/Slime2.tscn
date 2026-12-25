@@ -1,0 +1,14 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://Combat_Death_System/scenes/Enemy.tscn" id="1"]
+
+[node name="Slime2" instance=ExtResource("1")]
+enemy_variant = 1
+max_health = 35
+move_speed = 125.0
+contact_damage = 7
+attack_range = 24.0
+detection_range = 220.0
+attack_cooldown = 0.7
+knockback_strength = 110.0
+Visual:color = Color(0.3, 0.65, 1.0, 1)

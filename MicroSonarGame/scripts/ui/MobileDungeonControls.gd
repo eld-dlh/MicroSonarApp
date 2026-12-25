@@ -2,9 +2,11 @@
 extends Control
 
 @export var force_visible: bool = false
+signal attack_pressed
 
 var _direction_buttons: Dictionary = {}
 var _interact_button: Button
+var _attack_button: Button
 var _dpad: GridContainer
 var _touch_controls_available: bool = false
 
@@ -48,6 +50,15 @@ func _build_controls() -> void:
 	_interact_button.pressed.connect(_interact_nearest_pickup)
 	add_child(_interact_button)
 
+	_attack_button = Button.new()
+	_attack_button.name = "AttackButton"
+	_attack_button.text = "Attack"
+	_attack_button.custom_minimum_size = Vector2(142, 86)
+	_attack_button.focus_mode = Control.FOCUS_NONE
+	_attack_button.add_theme_font_size_override("font_size", 22)
+	_attack_button.pressed.connect(func(): attack_pressed.emit())
+	add_child(_attack_button)
+
 func _add_spacer() -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(72, 72)
@@ -78,11 +89,17 @@ func _interact_nearest_pickup() -> void:
 	players[0].call("interact_nearest_pickup")
 
 func _layout_controls() -> void:
-	if _dpad == null or _interact_button == null:
+	if _dpad == null or _interact_button == null or _attack_button == null:
 		return
 	var viewport_size := size
 	_dpad.position = Vector2(28, viewport_size.y - 280)
 	_interact_button.position = Vector2(viewport_size.x - 174, viewport_size.y - 142)
+	_attack_button.position = Vector2(viewport_size.x - 174, viewport_size.y - 244)
+
+func bind_player_combat(player_combat: Node) -> void:
+	if player_combat != null and player_combat.has_method("request_attack"):
+		if not attack_pressed.is_connected(player_combat.request_attack):
+			attack_pressed.connect(player_combat.request_attack)
 
 func _on_game_paused(paused: bool) -> void:
 	for action in _direction_buttons:

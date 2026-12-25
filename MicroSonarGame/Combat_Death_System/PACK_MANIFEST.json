@@ -1,0 +1,26 @@
+{
+  "pack": "MicroSonarApp Combat & Death System",
+  "godot_target": "Godot 4.x",
+  "files": [
+    "INTEGRATION_GUIDE.md",
+    "README.md",
+    "scenes/CombatHUD.tscn",
+    "scenes/Enemy.tscn",
+    "scenes/EnemySpawner.tscn",
+    "scenes/GameOverScreen.tscn",
+    "scenes/HealthBar.tscn",
+    "scenes/MobileDungeonControls.tscn",
+    "scenes/PlayerCombatComponent.tscn",
+    "scenes/Slime1.tscn",
+    "scenes/Slime2.tscn",
+    "scenes/Slime3.tscn",
+    "scripts/CombatHUD.gd",
+    "scripts/Enemy.gd",
+    "scripts/EnemySpawner.gd",
+    "scripts/GameOverScreen.gd",
+    "scripts/HealthBar.gd",
+    "scripts/MobileDungeonControls.gd",
+    "scripts/Player.gd"
+  ],
+  "validation": "Generated as an integration pack; requires source-level merge and Godot validation in the original project."
+}

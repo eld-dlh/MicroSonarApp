@@ -1,8 +1,9 @@
 ; Player scene — CharacterBody2D with 12x12 collision, Swordsman AnimatedSprite2D, and Camera2D.
 ; Script: scripts/player/Player.gd
-[gd_scene load_steps=3 format=3 uid="uid://player"]
+[gd_scene load_steps=4 format=3 uid="uid://player"]
 
 [ext_resource type="Script" path="res://scripts/player/Player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://Combat_Death_System/scenes/PlayerCombatComponent.tscn" id="2_combat"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
 size = Vector2(12, 12)
@@ -25,3 +26,5 @@ position_smoothing_enabled = true
 position_smoothing_speed = 10.0
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+
+[node name="PlayerCombat" parent="." instance=ExtResource("2_combat")]

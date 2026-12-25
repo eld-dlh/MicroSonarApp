@@ -29,6 +29,7 @@ var health: int = max_health
 var _facing: String = "down"
 var _nearby_pickups: Array[Node] = []
 var _footstep_distance: float = 0.0
+@onready var _player_combat: Node = get_node_or_null("PlayerCombat")
 
 # ---------------------------------------------------------------------------
 # Lifecycle
@@ -122,6 +123,8 @@ func _add_sheet_rows(frames: SpriteFrames, prefix: String, tex: Texture2D, cols:
 			frames.add_frame(anim_name, atlas)
 
 func _update_animation(direction: Vector2) -> void:
+	if _player_combat != null and direction != Vector2.ZERO:
+		_player_combat.set_facing_direction(direction)
 	if sprite == null or sprite.sprite_frames == null:
 		return
 	if direction == Vector2.ZERO:
