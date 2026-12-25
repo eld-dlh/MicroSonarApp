@@ -70,7 +70,7 @@ theme_override_font_sizes/font_size = 64
 
 [node name="SubtitleLabel" type="Label" parent="VBox"]
 layout_mode = 2
-text = "Echoes of the Deep"
+text = "The Echo Smithy"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 28
 
@@ -81,7 +81,7 @@ custom_minimum_size = Vector2(0, 18)
 [node name="PlayButton" type="Button" parent="VBox"]
 layout_mode = 2
 custom_minimum_size = Vector2(460, 82)
-text = "Scan Room & Play"
+text = "Start Story Mode"
 name = "PlayButton"
 
 [node name="QuickPlayButton" type="Button" parent="VBox"]
