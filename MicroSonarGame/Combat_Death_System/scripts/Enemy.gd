@@ -154,7 +154,7 @@ func _setup_animations() -> void:
         if int(spec[1]) > 0:
             columns = int(spec[1])
         for direction_index in range(4):
-            var direction := ["down", "left", "right", "up"][direction_index]
+            var direction: String = ["down", "left", "right", "up"][direction_index]
             var name := "%s_%s" % [animation_name, direction]
             frames.add_animation(name)
             frames.set_animation_speed(name, float(spec[2]))
